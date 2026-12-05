@@ -1,0 +1,58 @@
+# Glow-Up API: what the website expects
+
+The website (`web/`) calls these routes on the same origin (or `VITE_API_BASE`).
+`web/mock/server.js` implements all of them with fake data: copy its shapes.
+Errors: any non-2xx with `{ "error": "plain sentence for the user" }`.
+
+## Free check
+`GET /api/names/:name`
+```json
+{ "name": "haikusmith.eth", "owner": "0x…", "ownerIsContract": false,
+  "resolver": "0x…", "resolverType": "permissioned | public | custom | none", "genuine": true,
+  "records": { "description": "…", "agent-endpoint[a2a]": "…" },
+  "writePath": "delegated | direct | ens-app | read-only", "priceHbar": "5",
+  "freeCheck": { "found": [{ "id": "S1", "title": "Agent card", "label": "From the agent", "origin": "https://…" }],
+                 "needsAnswers": false, "questions": [] } }
+```
+`freeCheck` is `freeCheck({ name })` from `interview/index.js`. `writePath`: `delegated` for a genuine PermissionedResolver whose owner holds the admin role; `direct` when the owner can write but can't grant; `ens-app` when there is no resolver; `read-only` for custom or shared resolvers.
+
+## Jobs
+`POST /api/jobs` body `{ name, answers? }` → `{ id, name, priceHbar, payTo (Glow-Up's Hedera EVM address), accountId, expiresAt }`
+
+`POST /api/jobs/:id/pay` body `{ txHash }` (MetaMask tx on Hedera testnet, chain 296) → `{ ok, status }`.
+Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before. Then start the interview.
+
+`POST /api/jobs/:id/answers` body `{ what, who, hire }` → `{ ok }`
+
+`GET /api/jobs/:id`
+```json
+{ "id": "…", "name": "…", "status": "awaiting_payment | needs_answers | paid | interviewing | draft | writing | done | failed",
+  "error": "only when failed", "writePath": "delegated | direct | read-only",
+  "before": { "description": "…" },
+  "log": [{ "text": "…", "kind": "paid | warn | (none)", "link": "https://…" }],
+  "draftedAt": 1733400000000,
+  "draft": { "verified": "runInterview().verified", "records": "runInterview().records",
+             "sources": "runInterview().sources", "removedFromSources": "runInterview().removedFromSources" },
+  "written": { "description": "…" },
+  "links": { "payment": "HashScan", "write": "Sepolia tx", "hcs": "HCS message", "ens": "ENS app page" } }
+```
+
+`GET /api/jobs/:id/events` server-sent events: each `data:` is one log line `{ text, kind?, link? }`; send `event: done` when the draft is ready (or the job failed). Keep the lines in `job.log` too.
+
+## Approve and write
+`POST /api/jobs/:id/approve` body `{ fields, mode: "delegated" | "direct", signature, signer, grantTx? }`
+- `fields` is the exact record map to write (built in the browser with `buildRecords` after the owner's edits).
+- Check: `checkRecords(fields)` is empty; `signature` signs `approvalMessage({ jobId, name, fields })` from `shared/approval.js`; viem `verifyMessage` (handles contract wallets) against the name's owner.
+- `delegated`: confirm the grant on-chain, write `fields` with Glow-Up's key in one `multicall`, log to HCS → `{ txHash }`.
+- `direct`: → `{ tx: { to, data, chainId: 11155111 } }` (one `multicall` of `setText`), the owner sends it.
+
+`GET /api/names/:name/grant?keys=description,agent-context,…` → `{ keys, tx: { to: resolver, data, chainId } }` (one `multicall` of `grantSetterRoles(setText("0x", key, ""), glowupWriter)`).
+`GET /api/names/:name/revoke` → `{ tx }` (`revokeRoles(uint256(keccak256(key)), ROLE_SET_TEXT, writer)` per key).
+
+## Ledger
+`GET /api/ledger` → `{ revenueHbar, costsHbar, marginHbar, outsidePayers, topicLink,
+  jobs: [{ at, name, payer, team: bool, revenueHbar, costsHbar, links: [{ label, href }] }] }`
+
+## Run the site
+- `npm run mock` (fake API on :8787) and `npm run dev` (site on :5173, proxies /api).
+- `npm run build` → `web/dist` (static; Vercel: build command `npm run build`, output `web/dist`, set `VITE_API_BASE` to the server URL, and allow that origin with CORS on the server).
