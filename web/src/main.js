@@ -1,0 +1,337 @@
+import './style.css';
+import { api } from './api.js';
+import { connect, payHbar, signText, sendSepolia, short } from './wallet.js';
+import { applyOwnerEdits } from '../../interview/verify.js';
+import { buildRecords } from '../../interview/profile.js';
+import { approvalMessage } from '../../shared/approval.js';
+
+const app = document.getElementById('app');
+const SECTION_NAMES = { does: 'What it does', for: 'Who it is for', skills: 'Skills', price: 'Price', hire: 'How to hire it', limits: 'Limits' };
+const RESOLVER_TEXT = {
+  permissioned: ['Genuine ENSv2 resolver', 'good'],
+  public: ['Shared public resolver', 'warn'],
+  custom: ['Custom resolver', 'warn'],
+  none: ['No resolver yet', 'bad'],
+};
+const PATH_TEXT = {
+  delegated: 'Glow-Up can write this profile for you after one permission signature, or you can sign the write yourself.',
+  direct: 'You sign the write yourself (one signature on Sepolia).',
+  'ens-app': 'This name has no resolver yet. Set one in the ENS app first, then come back.',
+  'read-only': 'Glow-Up can draft this profile, but you will copy the records into your resolver yourself.',
+};
+
+export function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function setBusy(button, busy, text) {
+  if (!button) return;
+  if (busy) { button.dataset.label = button.textContent; button.textContent = text ?? 'Working…'; }
+  else if (button.dataset.label) button.textContent = button.dataset.label;
+  button.disabled = busy;
+}
+
+function showError(where, error) {
+  const box = document.querySelector(where);
+  if (box) box.innerHTML = `<p class="error">${esc(error?.message ?? error)}</p>`;
+}
+
+function recordsTable(records, { empty = 'Nothing here yet: just a name and an address.' } = {}) {
+  const rows = Object.entries(records ?? {}).filter(([, v]) => v);
+  if (!rows.length) return `<p class="muted">${esc(empty)}</p>`;
+  return `<dl class="records">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${
+    k === 'avatar' || k === 'header'
+      ? (String(v).startsWith('data:image/') || String(v).startsWith('https://') ? `<img alt="${esc(k)}" src="${esc(v)}" />` : esc(v))
+      : `<pre>${esc(v)}</pre>`}</dd>`).join('')}</dl>`;
+}
+
+// ---------- Home: free check, questions, pay ----------
+
+function home() {
+  app.innerHTML = `
+    <section class="hero">
+      <h1>Give any agent's ENS name a profile people can trust.</h1>
+      <p class="lede">Glow-Up interviews the agent, pays to test its endpoint, and writes what it finds to ENS. Every line says where it came from. Nothing is written until the owner approves.</p>
+      <form id="check" class="check">
+        <input id="name" name="name" placeholder="youragent.eth" autocomplete="off" spellcheck="false" required />
+        <button type="submit">Check it free</button>
+      </form>
+      <div id="check-error"></div>
+    </section>
+    <section id="result"></section>`;
+  document.getElementById('check').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim().toLowerCase();
+    const button = e.submitter;
+    setBusy(button, true, 'Checking…');
+    document.getElementById('check-error').innerHTML = '';
+    try {
+      renderCheck(await api.checkName(name));
+    } catch (err) {
+      showError('#check-error', err);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+}
+
+function renderCheck(info) {
+  const [resolverLabel, tone] = RESOLVER_TEXT[info.resolverType] ?? ['Unknown resolver', 'warn'];
+  const canPay = info.writePath !== 'ens-app';
+  const needs = info.freeCheck?.needsAnswers;
+  document.getElementById('result').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h2>${esc(info.name)}</h2>
+        <span class="badge ${tone}">${esc(resolverLabel)}</span>
+      </div>
+      <p class="muted">Owner ${esc(short(info.owner))}${info.ownerIsContract ? ' (a smart contract wallet)' : ''}</p>
+      <h3>Today's profile</h3>
+      ${recordsTable(info.records)}
+      <h3>What Glow-Up can check</h3>
+      ${info.freeCheck?.found?.length
+        ? `<ul class="sources">${info.freeCheck.found.map((s) => `<li><span class="chip">${esc(s.label)}</span>${esc(s.title)}</li>`).join('')}</ul>`
+        : '<p class="muted">No agent card, endpoint or README linked from this name.</p>'}
+      <p>${esc(PATH_TEXT[info.writePath] ?? '')}</p>
+      ${needs && canPay ? `
+        <form id="answers" class="answers">
+          <p><strong>This name is nearly blank,</strong> so Glow-Up needs three answers from the owner first. You only pay after this.</p>
+          ${info.freeCheck.questions.map((q) => `<label>${esc(q.question)}<textarea name="${esc(q.id)}" maxlength="400" required></textarea></label>`).join('')}
+        </form>` : ''}
+      ${canPay ? `<button id="pay" class="primary">Glow it up · ${esc(info.priceHbar ?? 5)} HBAR</button>
+        <p class="fine">Paid from MetaMask on Hedera testnet. The interview starts as soon as the payment lands.</p>` : ''}
+      <div id="pay-error"></div>
+    </div>`;
+  document.getElementById('pay')?.addEventListener('click', (e) => startJob(info, e.currentTarget));
+}
+
+async function startJob(info, button) {
+  let answers;
+  const form = document.getElementById('answers');
+  if (form) {
+    if (!form.reportValidity()) return;
+    answers = Object.fromEntries(new FormData(form).entries());
+  }
+  setBusy(button, true, 'Opening your job…');
+  try {
+    const job = await api.openJob(info.name, answers);
+    const from = await connect();
+    button.textContent = `Confirm ${job.priceHbar} HBAR in MetaMask…`;
+    const txHash = await payHbar({ from, to: job.payTo, hbar: job.priceHbar });
+    button.textContent = 'Checking the payment on Hedera…';
+    await api.pay(job.id, txHash);
+    localStorage.setItem(`glowup:${job.id}`, JSON.stringify({ name: info.name, payer: from, payTx: txHash }));
+    location.hash = `#/job/${job.id}`;
+  } catch (err) {
+    showError('#pay-error', err);
+    setBusy(button, false);
+  }
+}
+
+// ---------- Job: live interview, preview, approve, receipt ----------
+
+let events;
+
+async function jobPage(id) {
+  app.innerHTML = `<section class="job"><div id="job-head"></div><div id="log-wrap" class="card"><h3>Live interview</h3><ol id="log" class="log"></ol></div><div id="job-body"></div></section>`;
+  const job = await api.job(id).catch((err) => { app.innerHTML = `<p class="error">${esc(err.message)}</p>`; return null; });
+  if (!job) return;
+  renderHead(job);
+  if (['interviewing', 'paid'].includes(job.status)) follow(id);
+  else document.getElementById('log-wrap').hidden = !job.log?.length;
+  for (const line of job.log ?? []) addLog(line);
+  renderBody(job);
+}
+
+function renderHead(job) {
+  const steps = [['paid', 'Paid'], ['interviewing', 'Interview'], ['draft', 'Your review'], ['done', 'On ENS']];
+  const order = ['awaiting_payment', 'needs_answers', 'paid', 'interviewing', 'draft', 'writing', 'done'];
+  const at = order.indexOf(job.status);
+  document.getElementById('job-head').innerHTML = `
+    <h1>${esc(job.name)}</h1>
+    <ol class="steps">${steps.map(([key, label]) => `<li class="${order.indexOf(key) <= at ? 'on' : ''}">${label}</li>`).join('')}</ol>
+    ${job.status === 'failed' ? `<p class="error">${esc(job.error ?? 'This job failed.')}</p>` : ''}`;
+}
+
+function addLog(line) {
+  const log = document.getElementById('log');
+  if (!log) return;
+  const li = document.createElement('li');
+  li.className = line.kind ?? '';
+  li.innerHTML = `${esc(line.text)}${line.link ? ` <a href="${esc(line.link)}" target="_blank" rel="noopener">view</a>` : ''}`;
+  log.appendChild(li);
+  li.scrollIntoView({ block: 'nearest' });
+}
+
+function follow(id) {
+  events?.close();
+  events = api.events(id);
+  events.onmessage = (msg) => { try { addLog(JSON.parse(msg.data)); } catch { /* ignore */ } };
+  events.addEventListener('done', async () => {
+    events.close();
+    const job = await api.job(id);
+    renderHead(job);
+    renderBody(job);
+  });
+  events.onerror = () => { /* the browser reconnects by itself */ };
+}
+
+function renderBody(job) {
+  const body = document.getElementById('job-body');
+  if (job.status === 'draft') return renderDraft(job, body);
+  if (job.status === 'done' || job.status === 'writing') return renderReceipt(job, body);
+  if (job.status === 'needs_answers') body.innerHTML = '<p class="card">Waiting for the owner\'s three answers.</p>';
+}
+
+function currentEdits(form) {
+  const edits = {};
+  form.querySelectorAll('[data-line]').forEach((el) => {
+    const i = Number(el.dataset.line);
+    const original = el.dataset.original;
+    if (el.closest('.line')?.classList.contains('removed')) edits[i] = '';
+    else if (el.value.trim() !== original) edits[i] = el.value.trim();
+  });
+  const d = form.querySelector('[name=description]');
+  if (d && d.value.trim() !== d.dataset.original) edits.description = d.value.trim();
+  return edits;
+}
+
+function finalRecords(job, form) {
+  const edited = applyOwnerEdits(job.draft.verified, currentEdits(form));
+  const r = job.draft.records;
+  return buildRecords({ name: job.name, verified: edited, avatar: r.avatar, header: r.header, jobRef: r.glowup, now: new Date(job.draftedAt ?? Date.now()) });
+}
+
+function renderDraft(job, body) {
+  const v = job.draft.verified;
+  const grouped = Object.keys(SECTION_NAMES).map((section) => [section, v.lines.map((l, i) => ({ ...l, i })).filter((l) => l.section === section)]).filter(([, ls]) => ls.length);
+  body.innerHTML = `
+    <div class="compare">
+      <div class="card before"><h3>Before</h3>${recordsTable(job.before)}</div>
+      <form id="draft" class="card after">
+        <h3>After <span class="muted">(edit anything; edited lines become "Owner says")</span></h3>
+        ${job.draft.records.avatar ? `<img class="avatar" alt="avatar" src="${esc(job.draft.records.avatar)}" />` : ''}
+        <label class="desc">Bio
+          <textarea name="description" maxlength="280" data-original="${esc(v.description?.text ?? '')}">${esc(v.description?.text ?? '')}</textarea>
+          ${v.description ? `<span class="chip">${esc(v.description.label)}</span>` : ''}
+        </label>
+        ${grouped.map(([section, lines]) => `
+          <h4>${SECTION_NAMES[section]}</h4>
+          ${lines.map((l) => `
+            <div class="line">
+              <input data-line="${l.i}" data-original="${esc(l.text)}" value="${esc(l.text)}" maxlength="160" />
+              <span class="chip ${l.label === 'Verified' ? 'good' : ''}" title="${esc(l.evidence.map((e) => `“${e.quote}”`).join('\n'))}">${esc(l.label)}</span>
+              <button type="button" class="x" title="Remove this line">✕</button>
+            </div>`).join('')}`).join('')}
+        ${v.dropped?.length ? `<details><summary>${v.dropped.length} line${v.dropped.length > 1 ? 's' : ''} cut because no source backs ${v.dropped.length > 1 ? 'them' : 'it'}</summary><ul>${v.dropped.map((d) => `<li><s>${esc(d.text)}</s> <span class="muted">${esc(d.reason)}</span></li>`).join('')}</ul></details>` : ''}
+        ${job.draft.removedFromSources?.length ? `<p class="warn-box">Glow-Up ignored ${job.draft.removedFromSources.length} sentence${job.draft.removedFromSources.length > 1 ? 's' : ''} in this agent's pages that tried to give instructions to an AI.</p>` : ''}
+        ${v.missing?.length ? `<p class="muted">Not found anywhere: ${esc(v.missing.join(', '))}.</p>` : ''}
+        <details><summary>Sources (${job.draft.sources.length})</summary><ul class="sources">${job.draft.sources.map((s) => `<li><span class="chip">${esc(s.label)}</span>${esc(s.title)}${s.origin?.startsWith('http') ? ` · <a href="${esc(s.origin)}" target="_blank" rel="noopener">open</a>` : ''}</li>`).join('')}</ul></details>
+        <details><summary>Exact records that will be written</summary><div id="final"></div></details>
+      </form>
+    </div>
+    <div class="card approve">
+      <h3>Approve and write to ENS</h3>
+      ${job.writePath === 'delegated' ? `
+        <button id="delegate" class="primary">Let Glow-Up manage my profile</button>
+        <p class="fine">One permission signature lets Glow-Up change only these records: description, avatar, header, agent-context, class and glowup. It can never touch your address, endpoints or payment details. The permission covers these records on every name that uses your resolver, and you can take it back any time (<a href="#" id="revoke">revoke</a>).</p>` : ''}
+      ${['delegated', 'direct'].includes(job.writePath) ? '<button id="direct" class="secondary">Write it now (I sign the write)</button>' : ''}
+      ${job.writePath === 'read-only' ? '<p>Copy the records above into your resolver. Glow-Up can\'t write to this kind of resolver.</p>' : ''}
+      <div id="approve-out"></div>
+    </div>`;
+
+  const form = document.getElementById('draft');
+  const refresh = () => {
+    try { document.getElementById('final').innerHTML = recordsTable(finalRecords(job, form)); }
+    catch (err) { document.getElementById('final').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+  };
+  form.addEventListener('input', refresh);
+  form.querySelectorAll('.x').forEach((b) => b.addEventListener('click', () => { b.closest('.line').classList.toggle('removed'); refresh(); }));
+  refresh();
+
+  document.getElementById('delegate')?.addEventListener('click', (e) => approve(job, form, 'delegated', e.currentTarget));
+  document.getElementById('direct')?.addEventListener('click', (e) => approve(job, form, 'direct', e.currentTarget));
+  document.getElementById('revoke')?.addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      const from = await connect();
+      const { tx } = await api.revoke(job.name);
+      const hash = await sendSepolia(from, tx);
+      document.getElementById('approve-out').innerHTML = `<p>Permission revoked. <a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/${esc(hash)}">See the transaction</a></p>`;
+    } catch (err) { showError('#approve-out', err); }
+  });
+}
+
+async function approve(job, form, mode, button) {
+  setBusy(button, true, 'Waiting for your wallet…');
+  try {
+    const fields = finalRecords(job, form);
+    const from = await connect();
+    let grantTx;
+    if (mode === 'delegated') {
+      const { tx } = await api.grant(job.name, Object.keys(fields));
+      button.textContent = 'Sign the permission (Sepolia)…';
+      grantTx = await sendSepolia(from, tx);
+    }
+    button.textContent = 'Sign your approval…';
+    const signature = await signText(from, approvalMessage({ jobId: job.id, name: job.name, fields }));
+    const out = await api.approve(job.id, { fields, mode, signature, signer: from, grantTx });
+    if (mode === 'direct' && out.tx) {
+      button.textContent = 'Sign the write (Sepolia)…';
+      await sendSepolia(from, out.tx);
+    }
+    location.reload();
+  } catch (err) {
+    showError('#approve-out', err);
+    setBusy(button, false);
+  }
+}
+
+function renderReceipt(job, body) {
+  const links = job.links ?? {};
+  body.innerHTML = `
+    <div class="card receipt">
+      <h2>${job.status === 'done' ? `${esc(job.name)} has its glow-up.` : 'Writing to ENS…'}</h2>
+      ${recordsTable(job.written ?? job.draft?.records)}
+      <ul class="links">
+        ${links.payment ? `<li><a target="_blank" rel="noopener" href="${esc(links.payment)}">Payment on HashScan</a></li>` : ''}
+        ${links.write ? `<li><a target="_blank" rel="noopener" href="${esc(links.write)}">ENS write on Sepolia</a></li>` : ''}
+        ${links.hcs ? `<li><a target="_blank" rel="noopener" href="${esc(links.hcs)}">Job receipt on the Hedera ledger (HCS)</a></li>` : ''}
+        ${links.ens ? `<li><a target="_blank" rel="noopener" href="${esc(links.ens)}">See it in the ENS app</a></li>` : ''}
+      </ul>
+    </div>`;
+  if (job.status === 'writing') setTimeout(() => jobPage(job.id), 4000);
+}
+
+// ---------- Ledger ----------
+
+async function ledger() {
+  app.innerHTML = '<section class="ledger"><h1>Glow-Up\'s books</h1><p class="lede">Every job is logged to a public Hedera topic. Revenue counts only payers outside the team.</p><div id="books" class="card">Loading…</div></section>';
+  try {
+    const l = await api.ledger();
+    document.getElementById('books').innerHTML = `
+      <div class="totals">
+        <div><span>${esc(l.revenueHbar)}</span>HBAR earned</div>
+        <div><span>${esc(l.costsHbar)}</span>HBAR spent</div>
+        <div><span>${esc(l.marginHbar)}</span>HBAR margin</div>
+        <div><span>${esc(l.outsidePayers ?? 0)}</span>outside payers</div>
+      </div>
+      <table><thead><tr><th>When</th><th>Name</th><th>Paid by</th><th>Earned</th><th>Spent</th><th>Proof</th></tr></thead>
+      <tbody>${(l.jobs ?? []).map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${esc(j.name)}</td><td>${esc(j.payer)}${j.team ? ' <span class="chip">team test</span>' : ''}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>
+      ${l.topicLink ? `<p><a target="_blank" rel="noopener" href="${esc(l.topicLink)}">Open the HCS topic on HashScan</a></p>` : ''}`;
+  } catch (err) {
+    showError('#books', err);
+  }
+}
+
+// ---------- Router ----------
+
+function route() {
+  events?.close();
+  const [, page, id] = location.hash.split('/');
+  if (page === 'job' && id) return jobPage(id);
+  if (page === 'ledger') return ledger();
+  return home();
+}
+window.addEventListener('hashchange', route);
+route();
