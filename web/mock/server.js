@@ -2,6 +2,9 @@
 // before the real API is up. Same routes and shapes as web/API.md.
 // Run: node web/mock/server.js  (then: npx vite --config web/vite.config.js)
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { verifyDraft } from '../../interview/verify.js';
 import { buildRecords } from '../../interview/profile.js';
 import { approvalMessage } from '../../shared/approval.js';
@@ -35,10 +38,33 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+// The built website (npm run build), served for every GET outside /api.
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webp': 'image/webp' };
+
+async function serveSite(pathname, res) {
+  let file = path.resolve(DIST, '.' + decodeURIComponent(pathname));
+  if (file !== DIST.slice(0, -1) && !file.startsWith(DIST)) return send(res, 400, { error: 'Bad path' });
+  let body;
+  try {
+    body = await readFile(file);
+  } catch {
+    file = path.join(DIST, 'index.html');
+    try { body = await readFile(file); } catch { return send(res, 404, { error: 'Site not built: run npm run build' }); }
+  }
+  const ext = path.extname(file);
+  res.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache' });
+  res.end(body);
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname.split('/').filter(Boolean); // ['api', ...]
   try {
+    if (p[0] !== 'api') {
+      if (req.method === 'GET' || req.method === 'HEAD') return await serveSite(url.pathname, res);
+      return send(res, 404, { error: 'Not found' });
+    }
     if (p[1] === 'names' && p.length === 3 && req.method === 'GET') {
       const name = decodeURIComponent(p[2]);
       const blank = name.startsWith('bare');
