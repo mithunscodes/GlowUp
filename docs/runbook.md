@@ -50,5 +50,7 @@ Then follow [demo-script.md](demo-script.md).
 | `receiptsPending` stays above 0 | Hedera refused the receipts; the server retries every 5 minutes. Check the Glow-Up account's HBAR balance on HashScan |
 | A payment isn't found | Payments must be the exact amount the pay screen shows, sent to Glow-Up's account; the mirror node can lag by a few seconds |
 | Need to ship a fix | `ssh … 'bash GlowUp/deploy/setup-server.sh <ip>'` pulls, tests, builds and restarts it (a few seconds offline) |
+| A deploy broke something | Roll back to the last good commit: `ssh … 'cd GlowUp && git checkout <good-commit> && npm ci && npm run build && GLOWUP_ENV=~/glowup.env pm2 startOrReload deploy/ecosystem.config.cjs --update-env'`, then run `check-deploy` (health shows the commit). When the fix is on `main`, `git checkout main` on the server before running `setup-server.sh` again, since it pulls with `--ff-only` |
+| Drafts seem slow | Each job's live log has "Drafting the profile…" then "Draft ready…"; `pm2 logs glowup --lines 400 --nostream` on the server shows errors. The model call gives up after 2 minutes a try, with one retry |
 | Not sure the fix is live | `node scripts/check-deploy.mjs $URL` prints the commit the server runs and warns if it isn't your checkout's |
 | A buyer's payment check failed | Their payment is kept in their browser: the job page offers "Check the payment again", and a payment made within the job's hour is accepted even if checked later |
