@@ -114,8 +114,10 @@ test('a read that fails halfway does not skip messages next time', async () => {
       if (failSecondPage) throw new Error('mirror hiccup');
       return { messages: [msg(2, { type: 'job', job: 'b' })], links: { next: null } };
     }
+    // Like the real filter: only messages after the given sequence number.
     const after = Number((p.match(/gt:(\d+)/) ?? [])[1] ?? 0);
-    return after >= 2 ? { messages: [], links: { next: null } } : { messages: [msg(1, { type: 'job', job: 'a' })], links: { next: '/next' } };
+    const first = [msg(1, { type: 'job', job: 'a' })].filter((m) => m.sequence_number > after);
+    return { messages: first, links: { next: after < 2 ? '/next' : null } };
   };
   const read = makeTopicReader({ mirror, topicId: '0.0.9' });
   await assert.rejects(read(), /hiccup/);
