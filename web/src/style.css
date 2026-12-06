@@ -92,3 +92,5 @@ tr.team { color: var(--muted); }
   table { display: block; overflow-x: auto; white-space: nowrap; }
 }
 .ledger h2 { font-size: 16px; margin: 22px 0 8px; }
+ul.plain { list-style: none; padding: 0; margin: 6px 0 14px; }
+ul.plain li { margin: 8px 0; line-height: 1.5; }

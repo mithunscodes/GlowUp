@@ -349,6 +349,7 @@ function renderReceipt(job, body) {
         ${links.write ? `<li><a target="_blank" rel="noopener" href="${esc(links.write)}">ENS write on Sepolia</a></li>` : ''}
         ${links.hcs ? `<li><a target="_blank" rel="noopener" href="${esc(links.hcs)}">Job receipt on the Hedera ledger (HCS)</a></li>` : ''}
         ${links.ens ? `<li><a target="_blank" rel="noopener" href="${esc(links.ens)}">See it in the ENS app</a></li>` : ''}
+        ${job.status === 'done' ? `<li><a href="#/profile/${encodeURIComponent(job.name)}">Its public profile page</a></li>` : ''}
       </ul>
       ${job.status === 'done' && links.write ? `<p class="fine">Glow-Up keeps permission to update these profile records until you take it back. <button type="button" id="revoke-done" class="secondary">Revoke Glow-Up's permission</button></p><div id="revoke-out"></div>` : ''}
     </div>`;
@@ -387,6 +388,30 @@ async function ledger() {
   }
 }
 
+// ---------- Public profile ----------
+
+async function profilePage(name) {
+  app.innerHTML = `<section class="profile"><h1>${esc(name)}</h1><div id="profile" class="card">Loading…</div></section>`;
+  const box = document.getElementById('profile');
+  try {
+    const { profile: p, receipt } = await api.profile(name);
+    const sections = Object.entries(SECTION_NAMES)
+      .map(([key, title]) => [title, p.lines.filter((l) => l.section === key)])
+      .filter(([, ls]) => ls.length);
+    box.innerHTML = `
+      ${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
+      ${sections.map(([title, ls]) => `<h4>${esc(title)}</h4><ul class="plain">${ls.map((l) => `<li><span class="chip ${l.label === 'Verified' ? 'good' : ''}">${esc(l.label)}</span> ${esc(l.text)}</li>`).join('')}</ul>`).join('')}
+      <p class="fine">Profile by Glow-Up, updated ${esc(p.updated ?? '')}. Every line was checked word for word against the source on its label${p.verified ? `, and ${p.verified} line${p.verified === 1 ? ' was' : 's were'} proven by a paid test call` : ''}.</p>
+      <ul class="links">
+        ${receipt ? `<li><a target="_blank" rel="noopener" href="${esc(receipt)}">Job receipt on Hedera (HCS)</a></li>` : ''}
+        <li><a target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(name)}">See the records in the ENS app</a></li>
+        <li><a href="/api/profiles/${encodeURIComponent(name)}">This profile as JSON</a></li>
+      </ul>`;
+  } catch (err) {
+    box.innerHTML = `<p>${esc(err.message)}</p><p><a href="#/">Check it free and give it a glow-up</a></p>`;
+  }
+}
+
 // ---------- Router ----------
 
 function route() {
@@ -394,6 +419,7 @@ function route() {
   const [, page, id] = location.hash.split('/');
   if (page === 'job' && id) return jobPage(id);
   if (page === 'ledger') return ledger();
+  if (page === 'profile' && id) return profilePage(decodeURIComponent(id));
   return home();
 }
 window.addEventListener('hashchange', route);
