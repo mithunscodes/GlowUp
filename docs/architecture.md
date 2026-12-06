@@ -35,7 +35,7 @@ sequenceDiagram
 | ENS reads and writes | `server/ens.js`, `server/ens-tx.js`, `server/ens-write.js` | ENSv2 `PermissionedResolver` roles |
 | Public books | `server/hcs.js`, `server/ledger.js` | HCS topic; the ledger is recomputed from it |
 | Profiles as data, the directory | `server/profiles.js` | Served only for names the ledger shows Glow-Up wrote; fingerprint compared |
-| Independent check | `scripts/verify-profile.mjs` | Reads ENS, HCS and Sepolia directly, no Glow-Up server |
+| Independent check | `scripts/verify-profile.mjs`, `server/verify-profile.js` | Reads ENS, HCS and Sepolia directly, no Glow-Up server; the checks are tested in `verify-profile.test.js` |
 
 ## Trust boundaries
 
