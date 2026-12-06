@@ -26,6 +26,7 @@ import { makeCardRoute } from './agent-card.js';
 import { DEMO_AGENTS, makeDemoRoute } from './demo-agents.js';
 import { freeCheck, runInterview, gatherSources, makeRecordReader, makeSafeFetch } from '../interview/index.js';
 import { READ_KEYS } from '../interview/records.js';
+import { extractiveClient } from '../interview/extractive.js';
 
 const env = loadEnv();
 const settings = readSettings(env);
@@ -37,6 +38,8 @@ const inspect = makeEnsReader({ client: publicClient });
 const readRecordsRaw = makeRecordReader({ client: publicClient });
 const safeFetch = makeSafeFetch();
 const mirror = makeMirror();
+// Without a model key, draft by quoting the sources (every line still checked).
+const modelClient = env.ANTHROPIC_API_KEY ? undefined : extractiveClient();
 const hasKey = !!env.GLOWUP_PRIVATE_KEY;
 const ensWriter = hasKey ? makeEnsWriter({ privateKey: env.GLOWUP_PRIVATE_KEY, publicClient, rpcUrl: settings.sepoliaRpc }) : null;
 const hcs = hasKey && settings.topicId && settings.hederaAccountId
@@ -52,7 +55,7 @@ const jobs = makeJobs({
     checkPayment: (args) => waitForPayment({ ...args, mirror, isUsed: () => false }),
     gather: (name) => gatherSources({ name, readRecords: readRecordsRaw, safeFetch }),
     testCall,
-    runInterview: (args) => runInterview({ ...args, readRecords: readRecordsRaw, safeFetch }),
+    runInterview: (args) => runInterview({ ...args, readRecords: readRecordsRaw, safeFetch, client: modelClient }),
     inspect,
     verifyApproval: (args) => verifyApproval({ ...args, client: publicClient }),
     ensWriter,
@@ -125,7 +128,7 @@ const app = createApp({
 const server = http.createServer(app);
 server.requestTimeout = 0; // the live log stays open for minutes
 server.listen(settings.port, () => {
-  console.log(`Glow-Up on http://localhost:${settings.port} (${hasKey ? 'taking jobs' : 'free check only: no GLOWUP_PRIVATE_KEY'}${hcs ? ', HCS on' : ''}${testCall ? ', test calls on' : ''})`);
+  console.log(`Glow-Up on http://localhost:${settings.port} (${hasKey ? 'taking jobs' : 'free check only: no GLOWUP_PRIVATE_KEY'}${hcs ? ', HCS on' : ''}${testCall ? ', test calls on' : ''}${modelClient ? ', drafting without a model: no ANTHROPIC_API_KEY' : ''})`);
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

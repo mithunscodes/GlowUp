@@ -136,9 +136,10 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         j.status = 'draft';
         j.draftedAt = now();
         j.draft = { verified: out.verified, records: out.records, sources: out.sources, removedFromSources: out.removedFromSources };
+        if (String(out.model ?? '').startsWith('extractive')) j.extractive = true;
         j.costs = { ...j.costs, modelTokens: out.usage ? (out.usage.input_tokens ?? 0) + (out.usage.output_tokens ?? 0) : 0, model: out.model };
       });
-      log({ text: 'Draft ready for the owner to review' });
+      log({ text: String(out.model ?? '').startsWith('extractive') ? 'Draft ready (quoted straight from the sources: no model on this server)' : 'Draft ready for the owner to review' });
     } catch (e) {
       store.update(id, { status: 'failed', error: e.message });
       log({ text: `Something went wrong: ${e.message}`, kind: 'warn' });

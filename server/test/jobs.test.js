@@ -198,3 +198,11 @@ test('an x402 payment opens a paid job and starts the interview', async () => {
   assert.match(store.get(job.id).log[0].text, /over x402 by 0.0.81234/);
   assert.throws(() => jobs.openPaidJob({ name: 'nope', payment: {} }), /\.eth/);
 });
+
+test('an extractive draft says so in the log', async () => {
+  const { store, jobs } = interviewSetup({ offer: false, result: { status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'extractive (no model)' } });
+  const { id } = jobs.openJob({ name: 'haikusmith.eth' });
+  await jobs.interview(id);
+  assert.equal(store.get(id).extractive, true);
+  assert.match(store.get(id).log.at(-1).text, /no model on this server/);
+});
