@@ -1,0 +1,52 @@
+// Live interview log over server-sent events. Each line is also kept in job.log,
+// so a page that opens late (or reloads) replays what it missed, then follows along.
+export const FINISHED = new Set(['draft', 'needs_answers', 'done', 'failed']);
+
+export function makeEvents(store) {
+  const listeners = new Map(); // jobId -> Set(res)
+
+  function write(res, event, data) {
+    res.write(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(data)}\n\n`);
+  }
+
+  function log(jobId, line) {
+    const entry = typeof line === 'string' ? { text: line } : line;
+    store.update(jobId, (job) => { job.log.push(entry); });
+    for (const res of listeners.get(jobId) ?? []) write(res, null, entry);
+    return entry;
+  }
+
+  function done(jobId) {
+    for (const res of listeners.get(jobId) ?? []) {
+      write(res, 'done', {});
+      res.end();
+    }
+    listeners.delete(jobId);
+  }
+
+  function subscribe(jobId, req, res) {
+    const job = store.get(jobId);
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    });
+    for (const entry of job.log) write(res, null, entry);
+    if (FINISHED.has(job.status)) {
+      write(res, 'done', {});
+      res.end();
+      return;
+    }
+    if (!listeners.has(jobId)) listeners.set(jobId, new Set());
+    listeners.get(jobId).add(res);
+    const ping = setInterval(() => res.write(': ping\n\n'), 20_000);
+    ping.unref?.();
+    req.on('close', () => {
+      clearInterval(ping);
+      listeners.get(jobId)?.delete(res);
+    });
+  }
+
+  return { log, done, subscribe, count: (jobId) => listeners.get(jobId)?.size ?? 0 };
+}
