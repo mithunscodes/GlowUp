@@ -10,6 +10,7 @@ import { approvalMessage } from '../../shared/approval.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const jobs = new Map();
+const PAID_LINE = { text: 'Payment of 5 HBAR confirmed on Hedera', kind: 'paid', link: 'https://hashscan.io/testnet' };
 const sources = [
   { id: 'S1', kind: 'records', label: 'From the agent', title: 'ENS records on haikusmith.eth', origin: 'haikusmith.eth', text: 'description: haiku bot\nagent-endpoint[a2a]: https://haiku.example.com/a2a' },
   { id: 'S2', kind: 'agent', label: 'From the agent', title: 'Agent card', origin: 'https://haiku.example.com/.well-known/agent-card.json', text: 'Name: Haiku Smith\nDescription: Writes a haiku about any topic you send it.\nSkill: Write haiku - Turns a topic into a 5-7-5 haiku.' },
@@ -65,11 +66,12 @@ http.createServer(async (req, res) => {
     }
     const job = jobs.get(p[2]);
     if (p[1] === 'jobs' && !job) return send(res, 404, { error: 'No such job' });
-    if (p[3] === 'pay') { job.status = 'interviewing'; job.payTx = (await readBody(req)).txHash; return send(res, 200, { ok: true, status: job.status }); }
+    // Like the real server, the payment line is in job.log before the stream opens.
+    if (p[3] === 'pay') { job.status = 'interviewing'; job.payTx = (await readBody(req)).txHash; job.log = [PAID_LINE]; return send(res, 200, { ok: true, status: job.status }); }
     if (p[3] === 'events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       const steps = [
-        { text: 'Payment of 5 HBAR confirmed on Hedera', kind: 'paid', link: 'https://hashscan.io/testnet' },
+        PAID_LINE,
         { text: 'Read 2 records on haikusmith.eth' },
         { text: 'Found its agent card (A2A 1.0)' },
         { text: 'Its endpoint asks 0.05 HBAR per call over x402' },
@@ -77,7 +79,8 @@ http.createServer(async (req, res) => {
         { text: 'Drafting with Claude, then checking every line against its sources' },
         { text: '1 line cut: no source backs it', kind: 'warn' },
       ];
-      steps.forEach((s, i) => setTimeout(() => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(s)}\n\n`); }, 300 * (i + 1)));
+      // Like the real server: every line carries its position as the SSE id, and the stream replays the log from the start.
+      steps.forEach((s, i) => setTimeout(() => { if (!res.writableEnded) res.write(`id: ${i}\ndata: ${JSON.stringify(s)}\n\n`); }, 300 * (i + 1)));
       // Names starting with "thin" stop after the interview and ask the owner three questions.
       if (job.name.startsWith('thin') && !job.answers) {
         setTimeout(() => {

@@ -5,8 +5,11 @@ import { applyOwnerEdits } from '../../../interview/verify.js';
 import { buildRecords } from '../../../interview/profile.js';
 import { approvalMessage } from '../../../shared/approval.js';
 import { app, SECTION_NAMES, esc, setBusy, showError, recordsTable } from '../ui.js';
+import { makeLogTracker } from '../log-stream.js';
+import { autosize } from '../autosize.js';
 
 let events;
+let logTracker = makeLogTracker();
 // The router stops the live log when the page changes.
 export function stopFollowing() {
   events?.close();
@@ -18,6 +21,8 @@ export async function jobPage(id) {
   const job = await api.job(id).catch((err) => { app.innerHTML = `<p class="error">${esc(err.message)}</p>`; return null; });
   if (!job) return;
   renderHead(job);
+  // The stream replays the log from the start: skip the lines drawn here already.
+  logTracker = makeLogTracker(job.log?.length ?? 0);
   if (['interviewing', 'paid'].includes(job.status)) follow(id);
   else document.getElementById('log-wrap').hidden = !job.log?.length;
   for (const line of job.log ?? []) addLog(line);
@@ -50,7 +55,10 @@ function addLog(line) {
 function follow(id) {
   events?.close();
   events = api.events(id);
-  events.onmessage = (msg) => { try { addLog(JSON.parse(msg.data)); } catch { /* ignore */ } };
+  events.onmessage = (msg) => {
+    if (!logTracker.fresh(msg.lastEventId)) return;
+    try { addLog(JSON.parse(msg.data)); } catch { /* ignore */ }
+  };
   events.addEventListener('done', async () => {
     events.close();
     const job = await api.job(id);
@@ -161,7 +169,7 @@ function renderDraft(job, body) {
         ${job.via === 'x402' && [v.description, ...(v.lines ?? [])].some((l) => l?.label === 'Owner says') ? '<p class="note">An agent ordered this profile over x402 and sent the answers marked <b>Owner says</b>. Check them: approving makes them your words.</p>' : ''}
         ${job.draft.records.avatar ? `<img class="avatar" alt="Avatar of ${esc(job.name)}" src="${esc(job.draft.records.avatar)}" />` : ''}
         <label class="desc">Bio
-          <textarea name="description" maxlength="280" data-original="${esc(v.description?.text ?? '')}">${esc(v.description?.text ?? '')}</textarea>
+          <textarea name="description" rows="3" maxlength="280" data-original="${esc(v.description?.text ?? '')}">${esc(v.description?.text ?? '')}</textarea>
           ${v.description ? `<span class="chip">${esc(v.description.label)}</span>` : ''}
         </label>
         ${grouped.map(([section, lines]) => `
@@ -190,6 +198,7 @@ function renderDraft(job, body) {
     </div>`;
 
   const form = document.getElementById('draft');
+  autosize(form.querySelector('[name=description]'));
   const refresh = () => {
     try { document.getElementById('final').innerHTML = recordsTable(finalRecords(job, form)); }
     catch (err) { document.getElementById('final').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
