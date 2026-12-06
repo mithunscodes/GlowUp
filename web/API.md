@@ -66,7 +66,7 @@ Errors: `400` bad name or path, `403` bad approval signature, `409` wrong job st
 
 `GET /api/profiles` (free): the directory. Every name the ledger shows as written (or approved) whose Glow-Up profile is still on ENS and unedited, newest first, at most 50 → `{ profiles: [{ name, description, class, verified, lines, price, updated, profile }] }` (`profile` is the path of the full JSON). `?q=words` keeps profiles whose name, description or lines contain every word (case ignored). Cached for a minute.
 
-`GET /.well-known/agent-card.json`: Glow-Up's A2A card.
+`GET /.well-known/agent-card.json`: Glow-Up's A2A card. `GET /llms.txt`: a plain-text summary for visiting agents (how to read profiles and hire Glow-Up).
 
 `GET /demo/{haikusmith|fxquoter}/.well-known/agent-card.json` and `POST /demo/{…}/a2a`: the two demo agents, each paid over x402 to its own Hedera account.
 
