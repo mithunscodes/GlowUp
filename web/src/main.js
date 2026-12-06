@@ -183,6 +183,19 @@ function renderBody(job) {
   if (job.status === 'draft') return renderDraft(job, body);
   if (job.status === 'done' || job.status === 'writing') return renderReceipt(job, body);
   if (job.status === 'needs_answers') return renderQuestions(job, body);
+  if (job.status === 'failed' && job.payment) {
+    body.innerHTML = '<div class="card"><p>Your payment is safe: trying again costs nothing.</p><button id="retry" class="primary">Try again</button><div id="retry-out"></div></div>';
+    document.getElementById('retry').addEventListener('click', async (e) => {
+      setBusy(e.currentTarget, true, 'Starting…');
+      try {
+        await api.retry(job.id);
+        body.innerHTML = '';
+        renderHead({ ...job, status: 'paid' });
+        document.getElementById('log-wrap').hidden = false;
+        follow(job.id);
+      } catch (err) { showError('#retry-out', err); setBusy(e.currentTarget, false); }
+    });
+  }
 }
 
 // Paid, but the sources turned out too thin: the owner answers here and the interview carries on.

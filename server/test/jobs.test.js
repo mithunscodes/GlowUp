@@ -334,3 +334,30 @@ test('delegated approve without a grant transaction, when Glow-Up already holds 
   const again = approveSetup();
   await assert.rejects(again.jobs.approve(again.id, { fields, mode: 'delegated', signature: '0x12', signer: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc', grantTx: 'nope' }), (e) => e.status === 400);
 });
+
+test('a failed paid job can be tried again, up to 3 times, without paying again', async () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  let fail = true;
+  const deps = {
+    gather: async () => { if (fail) throw new Error('Sepolia timed out'); return { records: {}, sources: [] }; },
+    runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'm' }),
+  };
+  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const job = store.create({ name: 'a.eth', status: 'paid', log: [], payment: { payer: '0.0.81234', amountHbar: '5' } });
+  await jobs.interview(job.id);
+  assert.equal(store.get(job.id).status, 'failed');
+  for (let i = 0; i < 3; i++) {
+    jobs.retry(job.id);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  assert.throws(() => jobs.retry(job.id), (e) => e.status === 429);
+  store.update(job.id, { retries: 0 });
+  fail = false;
+  jobs.retry(job.id);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(store.get(job.id).status, 'draft');
+  assert.throws(() => jobs.retry(job.id), (e) => e.status === 409);
+  const unpaid = store.create({ name: 'b.eth', status: 'failed', log: [] });
+  assert.throws(() => jobs.retry(unpaid.id), /never paid/);
+});

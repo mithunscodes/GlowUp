@@ -40,6 +40,8 @@ Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before
 `GET /api/jobs/:id/events` server-sent events: each `data:` is one log line `{ text, kind?, link? }`; send `event: done` when the draft is ready (or the job failed). Keep the lines in `job.log` too.
 
 ## Approve and write
+`POST /api/jobs/:id/retry` runs a failed, paid job again with no new payment (at most 3 times) → `{ ok, status: "paid" }`.
+
 `POST /api/jobs/:id/approve` body `{ fields, mode: "delegated" | "direct", signature, signer, grantTx? }`
 - `fields` is the exact record map to write (built in the browser with `buildRecords` after the owner's edits).
 - Check: `checkRecords(fields)` is empty; `signature` signs `approvalMessage({ jobId, name, fields })` from `shared/approval.js`; viem `verifyMessage` (handles contract wallets) against the name's owner.

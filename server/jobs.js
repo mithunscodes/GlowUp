@@ -112,6 +112,18 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return done;
   }
 
+  // A paid job that failed (an RPC timeout, a site down) can run again without a new payment.
+  function retry(id) {
+    const job = mustGet(id);
+    if (job.status !== 'failed') throw new HttpError(409, 'Only a failed job can be tried again');
+    if (!job.payment) throw new HttpError(409, 'This job was never paid');
+    if ((job.retries ?? 0) >= 3) throw new HttpError(429, 'This job was already tried 3 more times: contact Glow-Up with its payment link');
+    store.update(id, { status: 'paid', error: undefined, retries: (job.retries ?? 0) + 1 });
+    events.log(id, { text: 'Trying again (no new payment)' });
+    start(id);
+    return { ok: true, status: 'paid' };
+  }
+
   async function answers(id, body = {}) {
     const job = mustGet(id);
     if (job.status !== 'needs_answers') throw new HttpError(409, 'This job is not waiting for answers');
@@ -273,7 +285,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return n;
   }
 
-  return { recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+  return { retry, recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function priceText(offer) {

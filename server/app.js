@@ -60,6 +60,7 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       const id = p[2];
       if (p.length === 3 && method === 'GET') return send(res, 200, jobs.get(id));
       if (p[3] === 'pay' && method === 'POST') return send(res, 200, await jobs.pay(id, await readBody(req)));
+      if (p[3] === 'retry' && method === 'POST') return send(res, 200, jobs.retry(id));
       if (p[3] === 'answers' && method === 'POST') return send(res, 200, await jobs.answers(id, await readBody(req)));
       if (p[3] === 'approve' && method === 'POST') return send(res, 200, await jobs.approve(id, await readBody(req)));
       if (p[3] === 'events' && method === 'GET') {

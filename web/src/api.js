@@ -17,6 +17,7 @@ export const api = {
   checkName: (name) => call(`/api/names/${encodeURIComponent(name)}`),
   openJob: (name, answers) => call('/api/jobs', { method: 'POST', body: { name, answers } }),
   pay: (id, txHash) => call(`/api/jobs/${id}/pay`, { method: 'POST', body: { txHash } }),
+  retry: (id) => call(`/api/jobs/${id}/retry`, { method: 'POST', body: {} }),
   answers: (id, answers) => call(`/api/jobs/${id}/answers`, { method: 'POST', body: answers }),
   job: (id) => call(`/api/jobs/${id}`),
   approve: (id, body) => call(`/api/jobs/${id}/approve`, { method: 'POST', body }),
