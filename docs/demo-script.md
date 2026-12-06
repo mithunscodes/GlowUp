@@ -2,6 +2,24 @@
 
 Record in Chrome with MetaMask on Hedera testnet and Sepolia. Keep HashScan and the ENS app open in tabs. Times are targets.
 
+## Fastest path (2–3 minutes)
+
+If time is short, record only these beats and skip the rest: **Free check** (0:25), **Pay and watch the interview** (0:55), **Review** (1:40), **Approve and write** (2:30), then one line over the **Ledger**. The agent-to-agent purchase can be shown with the existing proof instead: open https://hashscan.io/testnet/transaction/0.0.11750918-1796527232-188886602 and say "here an agent paid Glow-Up over x402, with no human in the loop".
+
+## Without the live server
+
+Everything in this video also works from your Mac. Payments and ENS writes still go to the real testnets; only the site runs on `localhost`.
+
+```bash
+mkdir -p data && cat > data/dev-records.json <<'JSON'
+{ "fxquoter.eth": { "agent-endpoint[a2a]": "http://localhost:8797/demo/fxquoter/.well-known/agent-card.json" } }
+JSON
+npm run build
+GLOWUP_ENV=/path/to/.env PORT=8797 GLOWUP_ALLOW_HOSTS=localhost GLOWUP_DEV_RECORDS=data/dev-records.json npm start
+```
+
+Open http://localhost:8797 and follow the script. The overlay in `data/dev-records.json` (ignored by git) points fxquoter.eth at its demo agent on this Mac without writing a localhost link to the real chain. Use `http://localhost:8797` wherever the script says `$URL`. Say once that it runs locally: "this is the same code that runs on the public server."
+
 ## 0:00–0:25 · The problem
 
 - Open `sepolia.app.ens.domains/fxquoter.eth`. It has a name and an address, and nothing else.
