@@ -89,7 +89,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
   async function pay(id, { txHash } = {}) {
     const job = mustGet(id);
     if (job.status !== 'awaiting_payment') return { ok: true, status: job.status };
-    if (now() > job.expiresAt) throw new HttpError(410, 'This job expired: open a new one');
+    const expired = now() > job.expiresAt;
     const hash = String(txHash ?? '').toLowerCase();
     if (!store.claimPayment(hash)) throw new HttpError(409, 'That payment was already used for another job');
     let result;
@@ -102,6 +102,12 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     if (!result.ok) {
       store.releasePayment(hash);
       throw new HttpError(402, result.error);
+    }
+    // A slow check must not cost anyone their payment: an expired job still takes a
+    // payment that Hedera recorded before the job expired.
+    if (expired && !(paidAtMs(result) <= job.expiresAt)) {
+      store.releasePayment(hash);
+      throw new HttpError(410, 'This job expired: open a new one');
     }
     store.update(id, { status: 'paid', payment: result, team: (settings.team ?? []).includes(result.payer) });
     events.log(id, { text: `Payment of ${result.amountHbar} HBAR confirmed on Hedera`, kind: 'paid', link: result.link });
@@ -343,3 +349,8 @@ export function pickAnswers(a) {
   return Object.keys(out).length ? out : undefined;
 }
 
+// Hedera consensus time ("seconds.nanos") in milliseconds, or NaN when unknown.
+function paidAtMs(result) {
+  const [sec, nanos = '0'] = String(result?.consensusAt ?? '').split('.');
+  return /^\d+$/.test(sec) ? Number(sec) * 1000 + Math.floor(Number(nanos.padEnd(9, '0').slice(0, 9)) / 1e6) : NaN;
+}

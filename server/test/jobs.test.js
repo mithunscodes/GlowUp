@@ -59,6 +59,22 @@ test('an expired job refuses payment', async () => {
   await assert.rejects(jobs.pay(id, { txHash: HASH }), (e) => e.status === 410);
 });
 
+test('an expired job still takes a payment made before it expired', async () => {
+  const clock = 1_700_000_000_000;
+  const paidAt = (ms) => ({ ok: true, payer: '0.0.81234', amountHbar: '5', txHash: HASH, consensusAt: `${Math.floor(ms / 1000)}.000000001` });
+  const early = setup({ clock, payment: paidAt(clock + 60_000) });
+  const a = early.jobs.openJob({ name: 'a.eth' });
+  early.tick(2 * 60 * 60 * 1000);
+  assert.equal((await early.jobs.pay(a.id, { txHash: HASH })).status, 'paid');
+
+  const late = setup({ clock, payment: paidAt(clock + 90 * 60 * 1000) });
+  const b = late.jobs.openJob({ name: 'b.eth' });
+  late.tick(2 * 60 * 60 * 1000);
+  await assert.rejects(late.jobs.pay(b.id, { txHash: HASH }), (e) => e.status === 410);
+  // The refused payment is not burned: it is released, not marked as used.
+  assert.equal(late.store.claimPayment(HASH), true);
+});
+
 test('the public view hides answers and payment details', () => {
   const view = publicJob({ id: 'x', answers: { what: 'secret' }, payment: { payer: '0.0.1', txHash: '0x', link: 'l' }, costs: {}, status: 'paid' });
   assert.equal(view.answers, undefined);

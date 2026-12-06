@@ -20,7 +20,8 @@ Errors: any non-2xx with `{ "error": "plain sentence for the user" }`.
 `POST /api/jobs` body `{ name, answers? }` → `{ id, name, priceHbar, payTo (Glow-Up's Hedera EVM address), accountId, expiresAt }`
 
 `POST /api/jobs/:id/pay` body `{ txHash }` (MetaMask tx on Hedera testnet, chain 296) → `{ ok, status }`.
-Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before. Then start the interview.
+Check on the mirror node: sent to Glow-Up, exactly the quoted price (its last digits tell jobs apart), hash not used before. Then start the interview.
+A job expires an hour after it opens (410), but a payment Hedera recorded before then is still accepted. A refused hash stays free to use again.
 
 `POST /api/jobs/:id/answers` body `{ what, who, hire }` → `{ ok }`
 
