@@ -105,3 +105,20 @@ test('the topic reader asks only for messages newer than the last one it saw', a
   assert.match(asked[1], /sequencenumber=gt:2$/, 'a skipped non-JSON message still counts as seen');
   assert.match(asked[2], /sequencenumber=gt:3$/);
 });
+
+test('a read that fails halfway does not skip messages next time', async () => {
+  const { makeTopicReader } = await import('../ledger.js');
+  let failSecondPage = true;
+  const mirror = async (p) => {
+    if (p === '/next') {
+      if (failSecondPage) throw new Error('mirror hiccup');
+      return { messages: [msg(2, { type: 'job', job: 'b' })], links: { next: null } };
+    }
+    const after = Number((p.match(/gt:(\d+)/) ?? [])[1] ?? 0);
+    return after >= 2 ? { messages: [], links: { next: null } } : { messages: [msg(1, { type: 'job', job: 'a' })], links: { next: '/next' } };
+  };
+  const read = makeTopicReader({ mirror, topicId: '0.0.9' });
+  await assert.rejects(read(), /hiccup/);
+  failSecondPage = false;
+  assert.deepEqual((await read()).map((m) => m.sequence), [1, 2]);
+});

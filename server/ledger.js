@@ -34,8 +34,12 @@ export function makeTopicReader({ mirror, topicId, max = 10_000 }) {
   let messages = [];
   let last = 0;
   return async function read() {
-    const fresh = await readTopic({ mirror, topicId, after: last, max: max - messages.length, onRaw: (m) => { last = Math.max(last, Number(m.sequence_number) || 0); } });
+    // Move the position only once the whole read worked: a failure halfway
+    // must not skip the messages it had already seen.
+    let seen = last;
+    const fresh = await readTopic({ mirror, topicId, after: last, max: max - messages.length, onRaw: (m) => { seen = Math.max(seen, Number(m.sequence_number) || 0); } });
     messages = messages.concat(fresh);
+    last = seen;
     return messages;
   };
 }
