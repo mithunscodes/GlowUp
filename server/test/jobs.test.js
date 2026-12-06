@@ -128,3 +128,62 @@ test('an error fails the job with a readable message', async () => {
   assert.equal(store.get(id).status, 'failed');
   assert.equal(store.get(id).error, 'Sepolia timed out');
 });
+
+function approveSetup({ writePath = 'delegated', sig = true, hcsFails = false } = {}) {
+  const store = makeStore();
+  const events = makeEvents(store);
+  const sent = {};
+  const deps = {
+    inspect: async () => ({ owner: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc', resolver: '0xd6EB7Af9Db27F1B8203FAC4b2f1b334C01c972DD', writePath }),
+    verifyApproval: async () => (sig ? { ok: true } : { ok: false, error: 'The signature does not match these records' }),
+    ensWriter: {
+      confirmGrant: async (a) => { sent.grant = a; },
+      writeDelegated: async (a) => { sent.write = a; return { txHash: '0x' + '11'.repeat(32) }; },
+    },
+    hcs: { submit: async (m) => { if (hcsFails) throw new Error('busy'); sent.hcs = m; return { sequence: 7, link: 'https://hashscan.io/testnet/topic/0.0.9/message/7', ref: 'hcs:0.0.9/7' }; } },
+  };
+  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const { id } = jobs.openJob({ name: 'haikusmith.eth' });
+  store.update(id, { status: 'draft', payment: { payer: '0.0.81234', amountHbar: '5', txHash: HASH, link: 'pay' } });
+  return { store, jobs, id, sent };
+}
+const fields = { description: 'Writes haiku.', class: 'Agent' };
+const GRANT = '0x' + '22'.repeat(32);
+
+test('delegated approve: checks the grant, writes, posts the receipt', async () => {
+  const { store, jobs, id, sent } = approveSetup();
+  const out = await jobs.approve(id, { fields, mode: 'delegated', signature: '0x1', signer: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc', grantTx: GRANT });
+  assert.equal(out.txHash, '0x' + '11'.repeat(32));
+  assert.equal(sent.grant.txHash, GRANT);
+  assert.deepEqual(sent.write.fields, fields);
+  assert.equal(sent.hcs.revenueHbar, '5');
+  assert.deepEqual(sent.hcs.records, ['description', 'class']);
+  const job = store.get(id);
+  assert.equal(job.status, 'done');
+  assert.equal(job.links.hcs, 'https://hashscan.io/testnet/topic/0.0.9/message/7');
+  assert.match(job.links.write, /sepolia\.etherscan\.io\/tx\/0x11/);
+  assert.equal(job.links.ens, 'https://sepolia.app.ens.domains/haikusmith.eth');
+  await assert.rejects(jobs.approve(id, { fields, mode: 'delegated' }), (e) => e.status === 409);
+});
+
+test('direct approve hands back the transaction for the owner to send', async () => {
+  const { store, jobs, id } = approveSetup({ writePath: 'direct' });
+  await assert.rejects(jobs.approve(id, { fields, mode: 'delegated', signature: '0x1', signer: '0x1', grantTx: GRANT }), /delegated write/);
+  const out = await jobs.approve(id, { fields, mode: 'direct', signature: '0x1', signer: '0x1' });
+  assert.equal(out.tx.to, '0xd6EB7Af9Db27F1B8203FAC4b2f1b334C01c972DD');
+  assert.equal(out.tx.chainId, 11155111);
+  assert.equal(store.get(id).status, 'done');
+});
+
+test('a bad signature writes nothing', async () => {
+  const { jobs, id, sent } = approveSetup({ sig: false });
+  await assert.rejects(jobs.approve(id, { fields, mode: 'delegated', signature: '0x1', signer: '0x1', grantTx: GRANT }), (e) => e.status === 403);
+  assert.equal(sent.write, undefined);
+});
+
+test('a Hedera hiccup does not undo a finished write', async () => {
+  const { store, jobs, id } = approveSetup({ hcsFails: true });
+  await jobs.approve(id, { fields, mode: 'delegated', signature: '0x1', signer: '0x1', grantTx: GRANT });
+  assert.equal(store.get(id).status, 'done');
+  assert.ok(store.get(id).log.some((l) => /Couldn't post the receipt/.test(l.text)));
+});

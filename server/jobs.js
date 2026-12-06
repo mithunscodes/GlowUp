@@ -2,7 +2,9 @@
 // agent, let the owner approve, write to ENS, post the receipt to HCS.
 // Every outside system is passed in, so the whole flow runs in tests without a chain.
 import { HttpError } from './http.js';
-import { HEDERA, JOB_TTL_MS } from './config.js';
+import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
+import { directWriteTx } from './ens-tx.js';
+import { jobReceipt } from './hcs.js';
 
 const NAME_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/i;
 
@@ -13,7 +15,7 @@ export function publicJob(job) {
 }
 
 export function makeJobs({ store, events, settings, deps, now = () => Date.now() }) {
-  const { checkPayment, gather, testCall, runInterview } = deps;
+  const { checkPayment, gather, testCall, runInterview, inspect, verifyApproval, ensWriter, hcs } = deps;
   const running = new Set();
 
   function mustGet(id) {
@@ -129,7 +131,65 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     }
   }
 
-  return { mustGet, openJob, pay, answers, interview, start, get: (id) => publicJob(mustGet(id)) };
+  async function approve(id, { fields, mode, signature, signer, grantTx } = {}) {
+    const job = mustGet(id);
+    if (job.status === 'done') throw new HttpError(409, 'This profile was already written');
+    if (job.status !== 'draft') throw new HttpError(409, 'There is no draft to approve yet');
+    if (!['delegated', 'direct'].includes(mode)) throw new HttpError(400, 'Choose how to write: delegated or direct');
+    const info = await inspect(job.name);
+    if (!info.owner || !info.resolver) throw new HttpError(409, `${job.name} has no owner or resolver Glow-Up can write to`);
+    if (mode === 'delegated' && info.writePath !== 'delegated') throw new HttpError(409, 'This resolver does not support a delegated write: write it yourself instead');
+    if (mode === 'direct' && !['delegated', 'direct'].includes(info.writePath)) throw new HttpError(409, 'This resolver does not let the owner write these records');
+    const check = await verifyApproval({ jobId: id, name: job.name, fields, signature, signer, owner: info.owner });
+    if (!check.ok) throw new HttpError(403, check.error);
+    const log = (line) => events.log(id, line);
+    log({ text: 'Owner approval signature checked' });
+
+    let reply;
+    let writeTx = null;
+    if (mode === 'delegated') {
+      if (!/^0x[0-9a-fA-F]{64}$/.test(String(grantTx ?? ''))) throw new HttpError(400, 'Missing the permission transaction');
+      store.update(id, { status: 'writing' });
+      try {
+        await ensWriter.confirmGrant({ txHash: grantTx, resolver: info.resolver, owner: info.owner });
+        log({ text: 'Permission confirmed on Sepolia', link: `${SEPOLIA.explorer}/tx/${grantTx}` });
+        const w = await ensWriter.writeDelegated({ name: job.name, resolver: info.resolver, fields });
+        writeTx = w.txHash;
+        log({ text: `Wrote ${Object.keys(fields).length} records to ${job.name}`, link: `${SEPOLIA.explorer}/tx/${writeTx}` });
+      } catch (e) {
+        store.update(id, { status: 'draft' });
+        throw new HttpError(502, e.message);
+      }
+      reply = { txHash: writeTx };
+    } else {
+      reply = { tx: directWriteTx({ name: job.name, resolver: info.resolver, fields }) };
+      log({ text: 'Write ready: the owner sends it from their wallet' });
+    }
+
+    store.update(id, { status: 'done', mode, written: fields, writeTx, grantTx: grantTx ?? null, signer });
+    let hcsLink = null;
+    if (hcs) {
+      try {
+        const posted = await hcs.submit(jobReceipt(store.get(id)));
+        hcsLink = posted.link;
+        store.update(id, { hcs: posted });
+        log({ text: `Receipt posted to the public ledger (message ${posted.sequence})`, link: posted.link });
+      } catch (e) {
+        log({ text: `Couldn't post the receipt to Hedera yet: ${e.message}`, kind: 'warn' });
+      }
+    }
+    store.update(id, (j) => {
+      j.links = {
+        payment: j.payment?.link ?? null,
+        write: writeTx ? `${SEPOLIA.explorer}/tx/${writeTx}` : null,
+        hcs: hcsLink,
+        ens: `${ENS.app}/${j.name}`,
+      };
+    });
+    return reply;
+  }
+
+  return { mustGet, openJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function pickAnswers(a) {
