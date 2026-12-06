@@ -210,7 +210,17 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return reply;
   }
 
-  return { mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+  // Forget jobs nobody paid for once they expire (a day later, so a late
+  // payment can still be matched by hand from the logs).
+  function sweep() {
+    let removed = 0;
+    for (const job of store.all()) {
+      if (job.status === 'awaiting_payment' && now() > job.expiresAt + 24 * 60 * 60 * 1000) removed += store.remove(job.id) ? 1 : 0;
+    }
+    return removed;
+  }
+
+  return { sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function priceText(offer) {

@@ -52,6 +52,11 @@ export function makeStore({ file, fs = { readFileSync, writeFileSync, renameSync
       save();
       return job;
     },
+    remove(id) {
+      const had = jobs.delete(id);
+      if (had) save();
+      return had;
+    },
     isUsed: (hash) => usedPayments.has(String(hash).toLowerCase()),
     // Claim before the slow checks, so two jobs can't race on one payment.
     claimPayment(hash) {

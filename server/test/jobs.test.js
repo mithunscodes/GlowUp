@@ -212,3 +212,16 @@ test('prices read in HBAR when they are HBAR', () => {
   assert.equal(priceText({ asset: '0.0.0', network: 'hedera:testnet', amount: '5000000' }), '0.05 HBAR (Hedera testnet)');
   assert.equal(priceText({ asset: '0x036C', network: 'eip155:84532', amount: '10000' }), '10000 of 0x036C on eip155:84532');
 });
+
+test('expired unpaid jobs are swept, paid ones are kept', async () => {
+  const { jobs, store, tick } = setup();
+  const unpaid = jobs.openJob({ name: 'a.eth' });
+  const paid = jobs.openJob({ name: 'b.eth' });
+  await jobs.pay(paid.id, { txHash: HASH });
+  tick(2 * 60 * 60 * 1000);
+  assert.equal(jobs.sweep(), 0, 'not yet a day past expiry');
+  tick(24 * 60 * 60 * 1000);
+  assert.equal(jobs.sweep(), 1);
+  assert.equal(store.get(unpaid.id), null);
+  assert.ok(store.get(paid.id));
+});

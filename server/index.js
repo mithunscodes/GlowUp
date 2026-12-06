@@ -71,6 +71,11 @@ const jobs = makeJobs({
   },
 });
 
+setInterval(() => {
+  const n = jobs.sweep();
+  if (n) console.log(`Swept ${n} expired unpaid job(s)`);
+}, 60 * 60 * 1000).unref();
+
 let ledgerCache = { at: 0, value: null };
 async function ledger() {
   if (!settings.topicId) return summarize([], { topicId: 'none' });
