@@ -1,0 +1,101 @@
+// Home: the free check, the owner's questions, and paying for a job.
+import { api } from '../api.js';
+import { connect, payHbar, short } from '../wallet.js';
+import { app, RESOLVER_TEXT, PATH_TEXT, esc, setBusy, showError, recordsTable } from '../ui.js';
+
+export function home() {
+  app.innerHTML = `
+    <section class="hero">
+      <h1>Give any agent's ENS name a profile people can trust.</h1>
+      <p class="lede">Glow-Up interviews the agent, pays to test its endpoint, and writes what it finds to ENS. Every line says where it came from. Nothing is written until the owner approves.</p>
+      <form id="check" class="check">
+        <input id="name" name="name" aria-label="Your agent's ENS name" placeholder="youragent.eth" autocomplete="off" spellcheck="false" required />
+        <button type="submit">Check it free</button>
+      </form>
+      <div id="check-error" role="alert"></div>
+      <p id="recent" class="fine"></p>
+    </section>
+    <section id="result"></section>
+    <section class="how" aria-label="How it works">
+      <ol>
+        <li><b>Free check</b>Glow-Up reads the name's records on ENS and checks that its resolver is a genuine ENSv2 one.</li>
+        <li><b>Pay in HBAR</b>On Hedera testnet, from MetaMask, or from another agent over x402.</li>
+        <li><b>Interview</b>It reads the agent's card and pages, then pays the agent's own x402 price for a real test call.</li>
+        <li><b>You approve</b>Every line is checked word for word against its source. Only what you approve is written to your name.</li>
+      </ol>
+      <p class="fine">Every job is posted to a public Hedera topic: see the <a href="#/ledger">ledger</a>, or the <a href="#/agents">agents</a> already profiled.</p>
+    </section>`;
+  // Names whose Glow-Up profile is live on ENS: each links to its profile.
+  api.profiles().then(({ profiles }) => {
+    const names = profiles.slice(0, 6).map((x) => x.name);
+    const el = document.getElementById('recent');
+    if (el && names.length) el.innerHTML = `Recently glowed up: ${names.map((n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`).join(' · ')} · <a href="#/agents">all agents</a>`;
+  }).catch(() => {});
+  document.getElementById('check').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim().toLowerCase();
+    const button = e.submitter;
+    setBusy(button, true, 'Checking…');
+    document.getElementById('check-error').innerHTML = '';
+    try {
+      renderCheck(await api.checkName(name));
+    } catch (err) {
+      showError('#check-error', err);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+}
+
+function renderCheck(info) {
+  const [resolverLabel, tone] = RESOLVER_TEXT[info.resolverType] ?? ['Unknown resolver', 'warn'];
+  const canPay = info.writePath !== 'ens-app';
+  const needs = info.freeCheck?.needsAnswers;
+  document.getElementById('result').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h2>${esc(info.name)}</h2>
+        <span class="badge ${tone}">${esc(resolverLabel)}</span>
+      </div>
+      <p class="muted">Owner ${esc(short(info.owner))}${info.ownerIsContract ? ' (a smart contract wallet)' : ''}</p>
+      <h3>Today's profile</h3>
+      ${recordsTable(info.records)}
+      <h3>What Glow-Up can check</h3>
+      ${info.freeCheck?.found?.length
+        ? `<ul class="sources">${info.freeCheck.found.map((s) => `<li><span class="chip">${esc(s.label)}</span>${esc(s.title)}</li>`).join('')}</ul>`
+        : '<p class="muted">No agent card, endpoint or README linked from this name.</p>'}
+      <p>${esc(PATH_TEXT[info.writePath] ?? '')}</p>
+      ${needs && canPay ? `
+        <form id="answers" class="answers">
+          <p><strong>This name is nearly blank,</strong> so Glow-Up needs three answers from the owner first. You only pay after this.</p>
+          ${info.freeCheck.questions.map((q) => `<label>${esc(q.question)}<textarea name="${esc(q.id)}" maxlength="400" required></textarea></label>`).join('')}
+        </form>` : ''}
+      ${canPay ? `<button id="pay" class="primary">Glow it up · ${esc(info.priceHbar ?? 5)} HBAR</button>
+        <p class="fine">Paid from MetaMask on Hedera testnet. MetaMask will show a few extra tinybars (under 0.001 HBAR): they tell Glow-Up which job the payment is for. The interview starts as soon as the payment lands.</p>` : ''}
+      <div id="pay-error"></div>
+    </div>`;
+  document.getElementById('pay')?.addEventListener('click', (e) => startJob(info, e.currentTarget));
+}
+
+async function startJob(info, button) {
+  let answers;
+  const form = document.getElementById('answers');
+  if (form) {
+    if (!form.reportValidity()) return;
+    answers = Object.fromEntries(new FormData(form).entries());
+  }
+  setBusy(button, true, 'Opening your job…');
+  try {
+    const job = await api.openJob(info.name, answers);
+    const from = await connect();
+    button.textContent = `Confirm ${job.priceHbar} HBAR in MetaMask…`;
+    const txHash = await payHbar({ from, to: job.payTo, hbar: job.priceHbar });
+    button.textContent = 'Checking the payment on Hedera…';
+    await api.pay(job.id, txHash);
+    localStorage.setItem(`glowup:${job.id}`, JSON.stringify({ name: info.name, payer: from, payTx: txHash }));
+    location.hash = `#/job/${job.id}`;
+  } catch (err) {
+    showError('#pay-error', err);
+    setBusy(button, false);
+  }
+}
