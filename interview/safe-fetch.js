@@ -27,12 +27,13 @@ export function isPrivateAddress(ip) {
   return true;
 }
 
-async function checkUrl(url, resolve) {
+async function checkUrl(url, resolve, allowHosts = []) {
   let u;
   try { u = new URL(url); } catch { throw new Error('not a valid link'); }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('only web links are allowed');
   if (u.username || u.password) throw new Error('links with passwords are not allowed');
   const host = u.hostname.replace(/^\[|\]$/g, '');
+  if (allowHosts.includes(host)) return u; // local development only
   if (/^(localhost|.*\.local|.*\.internal|.*\.localhost)$/i.test(host)) throw new Error('private address');
   const addresses = net.isIP(host) ? [host] : (await resolve(host)).map((a) => a.address);
   if (!addresses.length || addresses.some(isPrivateAddress)) throw new Error('private address');
@@ -44,11 +45,12 @@ export function makeSafeFetch({
   resolve = (host) => lookup(host, { all: true }),
   timeoutMs = 8000,
   maxBytes = 300_000,
+  allowHosts = [], // e.g. ['localhost'] for a local run; never set in production
 } = {}) {
   return async function safeFetch(url, init = {}) {
     let current = url;
     for (let hop = 0; hop < 4; hop++) {
-      await checkUrl(current, resolve);
+      await checkUrl(current, resolve, allowHosts);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {

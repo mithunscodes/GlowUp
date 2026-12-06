@@ -167,3 +167,14 @@ test('gatherSources hands back the x402 offer for the paid test call', async () 
   const none = await gatherSources({ name: 'bareagent.eth', readRecords: async () => ({}), safeFetch: fakeFetch({}) });
   assert.equal(none.payment, null);
 });
+
+test('safe fetch lets through only hosts named for local development', async () => {
+  const seen = [];
+  const fetchImpl = async (url) => { seen.push(url); return new Response('ok', { status: 200 }); };
+  const strict = makeSafeFetch({ fetchImpl, resolve: async () => [{ address: '127.0.0.1' }] });
+  await assert.rejects(strict('http://localhost:8787/x'), /private address/);
+  const dev = makeSafeFetch({ fetchImpl, resolve: async () => [{ address: '127.0.0.1' }], allowHosts: ['localhost'] });
+  assert.equal((await dev('http://localhost:8787/x')).text, 'ok');
+  await assert.rejects(dev('http://127.0.0.1:8787/x'), /private address/);
+  assert.deepEqual(seen, ['http://localhost:8787/x']);
+});

@@ -36,7 +36,10 @@ const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const publicClient = createPublicClient({ chain: sepolia, transport: viemHttp(settings.sepoliaRpc, { timeout: 30_000 }) });
 const inspect = makeEnsReader({ client: publicClient });
 const readRecordsRaw = makeRecordReader({ client: publicClient });
-const safeFetch = makeSafeFetch();
+// GLOWUP_ALLOW_HOSTS=localhost lets a local run interview the demo agents on this machine.
+const allowHosts = (env.GLOWUP_ALLOW_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean);
+if (allowHosts.length) console.warn(`Development mode: fetching from ${allowHosts.join(', ')} is allowed`);
+const safeFetch = makeSafeFetch({ allowHosts });
 const mirror = makeMirror();
 // Without a model key, draft by quoting the sources (every line still checked).
 const modelClient = env.ANTHROPIC_API_KEY ? undefined : extractiveClient();
@@ -45,7 +48,7 @@ const ensWriter = hasKey ? makeEnsWriter({ privateKey: env.GLOWUP_PRIVATE_KEY, p
 const hcs = hasKey && settings.topicId && settings.hederaAccountId
   ? makeHcs({ accountId: settings.hederaAccountId, privateKey: env.GLOWUP_PRIVATE_KEY, topicId: settings.topicId }) : null;
 const testCall = hasKey && settings.hederaAccountId
-  ? makeTestCaller({ accountId: settings.hederaAccountId, privateKey: env.GLOWUP_PRIVATE_KEY, capHbar: env.GLOWUP_TEST_CAP_HBAR }) : null;
+  ? makeTestCaller({ accountId: settings.hederaAccountId, privateKey: env.GLOWUP_PRIVATE_KEY, capHbar: env.GLOWUP_TEST_CAP_HBAR, safeFetch: makeSafeFetch({ allowHosts, timeoutMs: 30_000 }) }) : null;
 
 const store = makeStore({ file: path.resolve(root, settings.dataDir, 'jobs.json') });
 const events = makeEvents(store);
