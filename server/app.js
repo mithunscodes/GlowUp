@@ -1,0 +1,72 @@
+// The Glow-Up HTTP API (contract: web/API.md) plus the built website.
+// createApp takes every dependency, so tests run it with fakes.
+import { send, readBody, cors, HttpError } from './http.js';
+import { FINISHED } from './events.js';
+import { grantTx, revokeTx } from './ens-tx.js';
+
+export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [] }) {
+  async function route(req, res, url) {
+    const p = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const method = req.method;
+
+    for (const r of extraRoutes) {
+      if (await r(req, res, url)) return;
+    }
+
+    if (p[0] !== 'api') {
+      if (method === 'GET' || method === 'HEAD') return serveSite(url.pathname, res);
+      throw new HttpError(404, 'Not found');
+    }
+
+    if (p[1] === 'health' && method === 'GET') return send(res, 200, { ok: true });
+
+    // Free check
+    if (p[1] === 'names' && p.length === 3 && method === 'GET') {
+      const name = p[2].trim().toLowerCase();
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name)) throw new HttpError(400, 'Give an ENS name ending in .eth');
+      const [info, records, check] = await Promise.all([inspect(name), readRecords(name), freeCheck(name)]);
+      return send(res, 200, { ...info, records, priceHbar: settings.priceHbar, freeCheck: check });
+    }
+    if (p[1] === 'names' && p.length === 4 && (p[3] === 'grant' || p[3] === 'revoke') && method === 'GET') {
+      const info = await inspect(p[2]);
+      if (!info.resolver || !info.genuine) throw new HttpError(409, 'This name has no resolver that supports permissions');
+      if (p[3] === 'grant') {
+        const keys = (url.searchParams.get('keys') ?? '').split(',');
+        try { return send(res, 200, grantTx({ resolver: info.resolver, keys, writer })); } catch (e) { throw new HttpError(400, e.message); }
+      }
+      return send(res, 200, { tx: revokeTx({ resolver: info.resolver, writer }).tx });
+    }
+
+    // Jobs
+    if (p[1] === 'jobs' && p.length === 2 && method === 'POST') return send(res, 200, jobs.openJob(await readBody(req)));
+    if (p[1] === 'jobs' && p.length >= 3) {
+      const id = p[2];
+      if (p.length === 3 && method === 'GET') return send(res, 200, jobs.get(id));
+      if (p[3] === 'pay' && method === 'POST') return send(res, 200, await jobs.pay(id, await readBody(req)));
+      if (p[3] === 'answers' && method === 'POST') return send(res, 200, await jobs.answers(id, await readBody(req)));
+      if (p[3] === 'approve' && method === 'POST') return send(res, 200, await jobs.approve(id, await readBody(req)));
+      if (p[3] === 'events' && method === 'GET') {
+        jobs.mustGet(id);
+        return events.subscribe(id, req, res);
+      }
+    }
+
+    if (p[1] === 'ledger' && method === 'GET') return send(res, 200, await ledger());
+    throw new HttpError(404, 'Not found');
+  }
+
+  return async function handler(req, res) {
+    const url = new URL(req.url, 'http://glowup.local');
+    try {
+      if (cors(req, res, settings.allowedOrigins ?? [])) return;
+      await route(req, res, url);
+    } catch (err) {
+      const status = err.status ?? 500;
+      if (status >= 500) console.error(new Date().toISOString(), req.method, url.pathname, err);
+      if (!res.headersSent) send(res, status, { error: status >= 500 && !err.status ? 'Something went wrong on the server' : err.message });
+      else res.end();
+    }
+  };
+}
+
+export { FINISHED };

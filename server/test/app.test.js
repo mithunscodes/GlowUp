@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { makeStore } from '../store.js';
+import { makeEvents } from '../events.js';
+import { makeJobs } from '../jobs.js';
+import { createApp } from '../app.js';
+
+const settings = { glowupAddress: '0x7a7F6Ad614c092D8573073035A2f8C6Ad312Ca73', hederaAccountId: '0.0.11750918', priceHbar: '5', allowedOrigins: ['https://glowup.example'] };
+const info = { name: 'haikusmith.eth', owner: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc', resolver: '0xd6EB7Af9Db27F1B8203FAC4b2f1b334C01c972DD', resolverType: 'permissioned', genuine: true, writePath: 'delegated' };
+
+async function serve() {
+  const store = makeStore();
+  const events = makeEvents(store);
+  const jobs = makeJobs({ store, events, settings, deps: { checkPayment: async () => ({ ok: true, payer: '0.0.1', amountHbar: '5', link: 'l' }) } });
+  const app = createApp({
+    settings, jobs, events,
+    inspect: async () => info,
+    readRecords: async () => ({ description: 'haiku bot' }),
+    freeCheck: async () => ({ found: [], needsAnswers: false, questions: [] }),
+    ledger: async () => ({ revenueHbar: '0', jobs: [] }),
+    writer: settings.glowupAddress,
+    serveSite: async (_p, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<p>site</p>'); },
+  });
+  const server = http.createServer(app).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { base, store, close: () => server.close() };
+}
+
+test('free check, grant and revoke routes', async () => {
+  const s = await serve();
+  try {
+    let r = await fetch(`${s.base}/api/names/HaikuSmith.eth`);
+    let body = await r.json();
+    assert.equal(body.writePath, 'delegated');
+    assert.equal(body.priceHbar, '5');
+    assert.deepEqual(body.records, { description: 'haiku bot' });
+    r = await fetch(`${s.base}/api/names/haikusmith.eth/grant?keys=description,class`);
+    body = await r.json();
+    assert.deepEqual(body.keys, ['description', 'class']);
+    assert.equal(body.tx.to, info.resolver);
+    r = await fetch(`${s.base}/api/names/haikusmith.eth/grant?keys=url`);
+    assert.equal(r.status, 400);
+    r = await fetch(`${s.base}/api/names/haikusmith.eth/revoke`);
+    assert.equal((await r.json()).tx.chainId, 11155111);
+    r = await fetch(`${s.base}/api/names/not-a-name`);
+    assert.equal(r.status, 400);
+  } finally { s.close(); }
+});
+
+test('job routes: open, pay, read, unknown job', async () => {
+  const s = await serve();
+  try {
+    let r = await fetch(`${s.base}/api/jobs`, { method: 'POST', body: JSON.stringify({ name: 'haikusmith.eth' }) });
+    const job = await r.json();
+    assert.equal(job.payTo, settings.glowupAddress);
+    r = await fetch(`${s.base}/api/jobs/${job.id}/pay`, { method: 'POST', body: JSON.stringify({ txHash: '0x' + 'ab'.repeat(32) }) });
+    assert.deepEqual(await r.json(), { ok: true, status: 'paid' });
+    r = await fetch(`${s.base}/api/jobs/${job.id}`);
+    assert.equal((await r.json()).status, 'paid');
+    r = await fetch(`${s.base}/api/jobs/nope`);
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, 'No such job');
+  } finally { s.close(); }
+});
+
+test('site, CORS preflight, health and unknown API paths', async () => {
+  const s = await serve();
+  try {
+    assert.equal(await (await fetch(`${s.base}/job/abc`)).text(), '<p>site</p>');
+    const pre = await fetch(`${s.base}/api/jobs`, { method: 'OPTIONS', headers: { origin: 'https://glowup.example' } });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://glowup.example');
+    assert.deepEqual(await (await fetch(`${s.base}/api/health`)).json(), { ok: true });
+    assert.equal((await fetch(`${s.base}/api/nothing`)).status, 404);
+  } finally { s.close(); }
+});
