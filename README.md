@@ -55,7 +55,7 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 
 Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it, and anyone can check a profile against its receipt with `node scripts/verify-profile.mjs <name>`.
 
-So one outside job earns about 4.5 HBAR after the test call and Hedera fees, less the model cost in USD. The price is set by `GLOWUP_PRICE_HBAR` and is always the one in the 402 reply.
+So one outside job keeps at least about 4.5 HBAR after the test call and Hedera fees (about 4.9 HBAR with the demo agents' prices), less the model cost in USD. The price is set by `GLOWUP_PRICE_HBAR` and is always the one in the 402 reply.
 
 **Where to see the money.** Nothing here depends on trusting Glow-Up's server:
 
