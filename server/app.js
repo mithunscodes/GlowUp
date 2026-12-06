@@ -7,10 +7,34 @@ import { clientKey } from './ratelimit.js';
 import { cleanName } from './names.js';
 import { parseAgentContext } from '../interview/parse-profile.js';
 import { contextHash } from './hcs.js';
+import { cachedLedger } from './ledger.js';
 
 export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {}, missingRoles }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
-  let directory = { at: 0, rows: null };
+  // The directory rows, cached for a minute; requests at the same time share one build.
+  const directoryRows = cachedLedger(async () => {
+    const book = await ledger();
+    const names = [...new Set((book?.jobs ?? [])
+      .filter((j) => WROTE.has(j.stage ?? 'written') && cleanName(j.name ?? ''))
+      .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+      .map((j) => cleanName(j.name)))].slice(0, 50);
+    const rows = await mapLimit(names, 8, async (name) => {
+      try {
+        const records = await free.readRecords(name);
+        const profile = parseAgentContext(records?.['agent-context']);
+        if (!profile) return null;
+        // Leave out profiles edited since Glow-Up wrote them: their labels can't be trusted.
+        const proof = await proofOfWrite(name, book);
+        if (!proof || matches(proof, records['agent-context']) === false) return null;
+        const price = profile.lines.find((l) => l.section === 'price')?.text ?? null;
+        const text = [name, profile.description, ...profile.lines.map((l) => l.text)].join('\n').toLowerCase();
+        return { name, description: profile.description ?? null, class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}`, text };
+      } catch {
+        return null;
+      }
+    });
+    return rows.filter(Boolean);
+  }, { ttl: 60_000 });
   const WROTE = new Set(['written', 'approved']);
   // Glow-Up's own record of writing this name: the newest written job on the
   // public ledger (newest first), or a finished job on this server.
@@ -59,32 +83,10 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
     // with its profile read live from ENS. Names whose profile is gone are left out.
     if (p[1] === 'profiles' && p.length === 2 && method === 'GET') {
       const words = (url.searchParams.get('q') ?? '').toLowerCase().slice(0, 100).split(/\s+/).filter(Boolean);
-      const answer = () => send(res, 200, { profiles: directory.rows
+      const answer = (rows) => send(res, 200, { profiles: rows
         .filter((r) => words.every((w) => r.text.includes(w)))
         .map(({ text, ...row }) => row) });
-      if (Date.now() - directory.at < 60_000 && directory.rows) return answer();
-      const book = await ledger();
-      const names = [...new Set((book?.jobs ?? [])
-        .filter((j) => WROTE.has(j.stage ?? 'written') && cleanName(j.name ?? ''))
-        .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
-        .map((j) => cleanName(j.name)))].slice(0, 50);
-      const rows = await mapLimit(names, 8, async (name) => {
-        try {
-          const records = await free.readRecords(name);
-          const profile = parseAgentContext(records?.['agent-context']);
-          if (!profile) return null;
-          // Leave out profiles edited since Glow-Up wrote them: their labels can't be trusted.
-          const proof = await proofOfWrite(name, book);
-          if (!proof || matches(proof, records['agent-context']) === false) return null;
-          const price = profile.lines.find((l) => l.section === 'price')?.text ?? null;
-          const text = [name, profile.description, ...profile.lines.map((l) => l.text)].join('\n').toLowerCase();
-          return { name, description: profile.description ?? null, class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}`, text };
-        } catch {
-          return null;
-        }
-      });
-      directory = { at: Date.now(), rows: rows.filter(Boolean) };
-      return answer();
+      return answer(await directoryRows());
     }
     // A Glow-Up profile as data, for agents choosing whom to hire. Read live from ENS.
     if (p[1] === 'profiles' && p.length === 3 && method === 'GET') {
