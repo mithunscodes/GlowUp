@@ -67,6 +67,14 @@ await check('profile as data (haikusmith.eth)', async () => {
   return `${p.profile.lines.length} lines, ${p.profile.verified} verified`;
 });
 
+await check('directory of profiled agents', async () => {
+  const r = await get('/api/profiles');
+  must(r.ok, `HTTP ${r.status}`);
+  const { profiles } = await r.json();
+  must(Array.isArray(profiles), 'no profiles list');
+  return profiles.map((x) => x.name).join(', ') || 'empty';
+});
+
 await check('ledger', async () => {
   const r = await get('/api/ledger');
   must(r.ok, `HTTP ${r.status}`);
