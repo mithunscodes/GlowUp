@@ -43,10 +43,10 @@ Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before
 `POST /api/jobs/:id/approve` body `{ fields, mode: "delegated" | "direct", signature, signer, grantTx? }`
 - `fields` is the exact record map to write (built in the browser with `buildRecords` after the owner's edits).
 - Check: `checkRecords(fields)` is empty; `signature` signs `approvalMessage({ jobId, name, fields })` from `shared/approval.js`; viem `verifyMessage` (handles contract wallets) against the name's owner.
-- `delegated`: confirm the grant on-chain, write `fields` with Glow-Up's key in one `multicall`, log to HCS → `{ txHash }`.
+- `delegated`: confirm the grant on-chain (skipped when `grantTx` is left out because Glow-Up already holds the roles), write `fields` with Glow-Up's key in one `multicall`, log to HCS → `{ txHash }`.
 - `direct`: → `{ tx: { to, data, chainId: 11155111 } }` (one `multicall` of `setText`), the owner sends it.
 
-`GET /api/names/:name/grant?keys=description,agent-context,…` → `{ keys, tx: { to: resolver, data, chainId } }` (one `multicall` of `grantSetterRoles(setText("0x", key, ""), glowupWriter)`).
+`GET /api/names/:name/grant?keys=description,agent-context,…` → `{ keys, tx: { to: resolver, data, chainId } }` (one `multicall` of `grantSetterRoles(setText("0x", key, ""), glowupWriter)`). When Glow-Up already holds the roles for every key, it answers `{ keys, tx: null, alreadyGranted: true }` and there is nothing to send.
 `GET /api/names/:name/revoke` → `{ tx }` (`revokeRoles(uint256(keccak256(key)), ROLE_SET_TEXT, writer)` per key).
 
 ## Ledger
