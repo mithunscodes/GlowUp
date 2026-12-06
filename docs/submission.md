@@ -34,11 +34,11 @@ Agents can use Glow-Up with no human involved:
 
 Node.js 22 server with no framework, and a plain JavaScript site built with Vite.
 
-- **Interview.** `interview/` gathers sources through an SSRF-safe fetch: private and reserved addresses are refused, and the connection is pinned to the checked IP. Text that reads like orders to an AI is removed. Claude drafts the profile, and a verifier then keeps only lines whose quotes appear word for word in their source, with every number and link in the line present in those quotes.
+- **Interview.** `interview/` gathers sources through an SSRF-safe fetch: private and reserved addresses are refused, and the connection is pinned to the checked IP. Text that reads like orders to an AI is removed. Claude drafts the profile (without a model key, the server quotes the sources word for word instead), and a verifier then keeps only lines whose quotes appear word for word in their source, with every number and link in the line present in those quotes.
 - **Payments in.** A website payment is checked on the Hedera mirror node. Each open job asks a slightly different amount, so nobody can claim someone else's public payment. Agents pay over x402 v2, with Glow-Up acting as its own facilitator for the HBAR `exact` scheme on `hedera:testnet`.
 - **Payment out.** For the test call, Glow-Up pays the agent with `@x402/fetch`, capped at 0.5 HBAR, and a restarted job never pays twice.
 - **ENS.** Glow-Up reads and writes through ENSv2 `PermissionedResolver` on Sepolia: `grantSetterRoles` per key, then `multicall(setText…)`. Before offering to write, it checks the resolver with `VerifiableFactory.verifyContract`.
-- **Quality.** 137 unit and flow tests run with fakes and no network, and GitHub Actions CI runs them on every push. Jobs survive restarts.
+- **Quality.** 163 unit and flow tests run with fakes and no network, and GitHub Actions CI runs them, a build, lint and a dependency audit on every push. Jobs survive restarts, a buyer whose payment check fails can check the same payment again instead of paying twice, and `/api/health` shows the commit the server runs.
 
 ## Sponsor tech, and why it breaks without it
 
