@@ -189,3 +189,17 @@ test('profiles directory lists written names that still have a Glow-Up profile',
     assert.equal(ledgerCalls, 1, 'the directory is cached for a minute');
   } finally { server.close(); }
 });
+
+test('mapLimit keeps order and never runs more than the limit at once', async () => {
+  const { mapLimit } = await import('../app.js');
+  let running = 0, peak = 0;
+  const out = await mapLimit([5, 1, 4, 2, 3, 6, 7], 3, async (n) => {
+    running++; peak = Math.max(peak, running);
+    await new Promise((r) => setTimeout(r, n));
+    running--;
+    return n * 10;
+  });
+  assert.deepEqual(out, [50, 10, 40, 20, 30, 60, 70]);
+  assert.equal(peak, 3);
+  assert.deepEqual(await mapLimit([], 3, async () => 1), []);
+});

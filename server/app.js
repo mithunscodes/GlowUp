@@ -47,7 +47,7 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
         .filter((j) => (j.stage ?? 'written') === 'written' && cleanName(j.name ?? ''))
         .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
         .map((j) => cleanName(j.name)))].slice(0, 50);
-      const rows = await Promise.all(names.map(async (name) => {
+      const rows = await mapLimit(names, 8, async (name) => {
         try {
           const records = await free.readRecords(name);
           const profile = parseAgentContext(records?.['agent-context']);
@@ -57,7 +57,7 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
         } catch {
           return null;
         }
-      }));
+      });
       directory = { at: Date.now(), value: { profiles: rows.filter(Boolean) } };
       return send(res, 200, directory.value);
     }
@@ -132,3 +132,17 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
 }
 
 export { FINISHED };
+
+// Runs fn over items with at most `limit` running at once, keeping the order.
+export async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
