@@ -1,6 +1,7 @@
 // Keep only what the sources really say. A line survives if at least one of its
 // quotes appears word for word in the source it cites, and every number and link
 // in the line appears in those quotes. Everything else is dropped, with a reason.
+// A line's label is that of the weakest source among its matching quotes.
 import { normalizeForMatch } from './sanitize.js';
 import { LABEL_RANK } from './sources.js';
 
@@ -26,8 +27,10 @@ function checkItem(item, byId) {
     const bare = normalizeForMatch(link).replace(/^https?:\/\//, '').replace(/\/$/, '');
     if (!quoted.includes(bare)) return { ok: false, reason: `link ${link} is not in a quote` };
   }
-  const best = good.map((g) => g.kind).sort((a, b) => LABEL_RANK.indexOf(a) - LABEL_RANK.indexOf(b))[0];
-  return { ok: true, kind: best, label: good.find((g) => g.kind === best).label, evidence: good };
+  // A line is only as strong as the weakest source it leans on: citing a Verified
+  // quote next to the agent's own claim must not make the claim Verified.
+  const weakest = good.map((g) => g.kind).sort((a, b) => LABEL_RANK.indexOf(b) - LABEL_RANK.indexOf(a))[0];
+  return { ok: true, kind: weakest, label: good.find((g) => g.kind === weakest).label, evidence: good };
 }
 
 export function verifyDraft(draft, sources) {

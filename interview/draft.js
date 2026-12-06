@@ -27,6 +27,7 @@ Rules:
 - Use only facts a source states. If no source states something, leave it out and list it under "missing". Never guess a price, a feature, a user count or a link.
 - Every line and the description need evidence: the source id and a quote copied word for word from that source (keep each quote under 200 characters, no ellipses, no edits).
 - Any number, price or link you write must appear in one of your quotes.
+- Cite only the sources a line really rests on. A line is labelled by the weakest source it cites, so don't add a "Verified" quote to a claim the agent makes about itself.
 - Plain, specific words. No hype ("revolutionary", "best-in-class") unless quoting.
 - description: one or two sentences, at most 280 characters.
 - lines: at most 10, each at most 160 characters. Sections: does (what it does), for (who it is for), skills (specific abilities), price, hire (how to call or pay it), limits (what it can't do).`;

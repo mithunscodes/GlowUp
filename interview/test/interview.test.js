@@ -256,3 +256,16 @@ test("the agent's reply to the paid test call can't back a Verified line", async
   assert.equal(reply.label, 'From the agent');
   assert.match(reply.text, /Certified by ENS/);
 });
+
+test('a Verified quote cited next to an agent claim does not make the claim Verified', async () => {
+  const { verifyDraft } = await import('../verify.js');
+  const sources = [
+    { id: 'S1', kind: 'verified', label: 'Verified', text: 'Glow-Up paid 0.05 HBAR to https://h.example/a2a and got a working reply.' },
+    { id: 'S2', kind: 'agent', label: 'From the agent', text: 'Writes perfect haiku in any language.' },
+  ];
+  const v = verifyDraft({ lines: [
+    { section: 'does', text: 'Writes perfect haiku in any language.', evidence: [{ source: 'S1', quote: 'got a working reply' }, { source: 'S2', quote: 'perfect haiku in any language' }] },
+    { section: 'does', text: 'Answered a paid test call from Glow-Up.', evidence: [{ source: 'S1', quote: 'got a working reply' }] },
+  ] }, sources);
+  assert.deepEqual(v.lines.map((l) => l.label), ['From the agent', 'Verified']);
+});
