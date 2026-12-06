@@ -9,14 +9,17 @@ export function makeEvents(store, { maxPerJob = 5, maxTotal = 200 } = {}) {
   const listeners = new Map(); // jobId -> Set(res)
   let open = 0;
 
-  function write(res, event, data) {
-    res.write(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(data)}\n\n`);
+  // Each log line carries its position as the SSE id, so a browser that
+  // reconnects (it sends Last-Event-ID) gets only the lines it missed.
+  function write(res, event, data, id) {
+    res.write(`${id != null ? `id: ${id}\n` : ''}${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(data)}\n\n`);
   }
 
   function log(jobId, line) {
     const entry = typeof line === 'string' ? { text: line } : line;
-    store.update(jobId, (job) => { job.log.push(entry); });
-    for (const res of listeners.get(jobId) ?? []) write(res, null, entry);
+    let id;
+    store.update(jobId, (job) => { id = job.log.push(entry) - 1; });
+    for (const res of listeners.get(jobId) ?? []) write(res, null, entry, id);
     return entry;
   }
 
@@ -41,7 +44,9 @@ export function makeEvents(store, { maxPerJob = 5, maxTotal = 200 } = {}) {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    for (const entry of job.log) write(res, null, entry);
+    const last = Number.parseInt(req.headers?.['last-event-id'] ?? '', 10);
+    const from = Number.isInteger(last) && last >= 0 ? last + 1 : 0;
+    job.log.forEach((entry, i) => { if (i >= from) write(res, null, entry, i); });
     if (FINISHED.has(job.status)) {
       write(res, 'done', {});
       res.end();

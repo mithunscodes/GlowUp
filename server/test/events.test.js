@@ -19,8 +19,8 @@ test('replays the log, streams new lines and closes on done', () => {
   events.log(job.id, { text: 'Read 2 records', kind: 'warn' });
   events.done(job.id);
   assert.deepEqual(res.chunks, [
-    'data: {"text":"Payment confirmed"}\n\n',
-    'data: {"text":"Read 2 records","kind":"warn"}\n\n',
+    'id: 0\ndata: {"text":"Payment confirmed"}\n\n',
+    'id: 1\ndata: {"text":"Read 2 records","kind":"warn"}\n\n',
     'event: done\ndata: {}\n\n',
   ]);
   assert.equal(res.ended, true);
@@ -75,4 +75,23 @@ test('a finished job can always be replayed, whatever the cap', () => {
   const res = fakeRes();
   events.subscribe(job.id, new EventEmitter(), res);
   assert.equal(res.ended, true);
+});
+
+test('a reconnecting browser (Last-Event-ID) gets only the lines it missed', () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  const job = store.create({ status: 'interviewing' });
+  events.log(job.id, 'one');
+  events.log(job.id, 'two');
+  events.log(job.id, 'three');
+  const res = fakeRes();
+  const req = new EventEmitter();
+  req.headers = { 'last-event-id': '1' };
+  events.subscribe(job.id, req, res);
+  assert.deepEqual(res.chunks, ['id: 2\ndata: {"text":"three"}\n\n']);
+  const bad = fakeRes();
+  const req2 = new EventEmitter();
+  req2.headers = { 'last-event-id': 'nonsense' };
+  events.subscribe(job.id, req2, bad);
+  assert.equal(bad.chunks.length, 3, 'a bad id replays everything');
 });
