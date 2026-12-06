@@ -18,7 +18,16 @@ function route() {
   if (page === 'profile' && id) return profilePage(decodeURIComponent(id));
   // #/check/name.eth opens the home page and runs the free check on that name.
   if (page === 'check' && id) return home(decodeURIComponent(id));
-  return home();
+  if (page === 'intro') history.replaceState(null, '', '#/');
+  home();
+  // The 3D intro is its own chunk, so the other pages never load Three.js.
+  if (shouldShowIntro(page)) import('./intro.js').then((m) => m.showIntro()).catch(() => {});
+}
+
+function shouldShowIntro(page) {
+  if (page === 'intro') return true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try { return !sessionStorage.getItem('glowup-intro-seen'); } catch { return true; }
 }
 window.addEventListener('hashchange', route);
 route();
