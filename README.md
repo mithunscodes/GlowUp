@@ -18,7 +18,7 @@ More and more agents get an ENS name, but most of those names are blank or say s
 - **From README or website**: pages linked from its records.
 - **Owner says**: answers from the owner, or lines the owner edited.
 
-A line is kept only if a quote from its source appears **word for word** in that source, and every number and link in the line appears in those quotes. Text in sources that reads like orders to an AI is removed before drafting, and the owner sees what was removed.
+A line is kept only if a quote from its source appears **word for word** in that source, and every number and link in the line appears in those quotes. A line citing several sources gets the label of the weakest one, so a claim can't borrow a **Verified** label. Text in sources that reads like orders to an AI is removed before drafting, and the owner sees what was removed.
 
 ## How it works
 
