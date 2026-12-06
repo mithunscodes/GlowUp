@@ -75,7 +75,21 @@ http.createServer(async (req, res) => {
         { text: 'Drafting with Claude, then checking every line against its sources' },
         { text: '1 line cut: no source backs it', kind: 'warn' },
       ];
-      steps.forEach((s, i) => setTimeout(() => res.write(`data: ${JSON.stringify(s)}\n\n`), 300 * (i + 1)));
+      steps.forEach((s, i) => setTimeout(() => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(s)}\n\n`); }, 300 * (i + 1)));
+      // Names starting with "thin" stop after the interview and ask the owner three questions.
+      if (job.name.startsWith('thin') && !job.answers) {
+        setTimeout(() => {
+          job.log = steps.slice(0, 3);
+          job.status = 'needs_answers';
+          job.questions = [
+            { id: 'what', question: 'What does your agent do, in one or two sentences?' },
+            { id: 'who', question: 'Who is it for?' },
+            { id: 'hire', question: 'How do people or agents hire it, and what does it cost?' }];
+          res.write('event: done\ndata: {}\n\n');
+          res.end();
+        }, 300 * 4);
+        return;
+      }
       setTimeout(() => {
         const verified = verifyDraft(draft, sources);
         job.log = steps;
@@ -86,6 +100,12 @@ http.createServer(async (req, res) => {
         res.end();
       }, 300 * (steps.length + 1));
       return;
+    }
+    if (p[3] === 'answers') {
+      if (job.status !== 'needs_answers') return send(res, 409, { error: 'This job is not waiting for answers' });
+      job.answers = await readBody(req);
+      job.status = 'interviewing';
+      return send(res, 200, { ok: true });
     }
     if (p[3] === 'approve') {
       const body = await readBody(req);
