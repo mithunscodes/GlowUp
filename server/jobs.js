@@ -37,7 +37,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     } catch (e) {
       // Remembered, so the next start posts it: the ledger shouldn't miss a paid job.
       store.update(id, { receiptPending: stage });
-      events.log(id, { text: `Couldn't post the receipt to Hedera yet: ${e.message}`, kind: 'warn' });
+      events.log(id, { text: `Couldn't post the receipt to Hedera yet: ${briefError(e)}`, kind: 'warn' });
       return null;
     } finally {
       posting.delete(key);
@@ -211,8 +211,8 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       await postReceipt(id, 'drafted');
       log({ text: String(out.model ?? '').startsWith('extractive') ? 'Draft ready (quoted straight from the sources: no model on this server)' : 'Draft ready for the owner to review' });
     } catch (e) {
-      store.update(id, { status: 'failed', error: e.message });
-      log({ text: `Something went wrong: ${e.message}`, kind: 'warn' });
+      store.update(id, { status: 'failed', error: briefError(e) });
+      log({ text: `Something went wrong: ${briefError(e)}`, kind: 'warn' });
     } finally {
       events.done(id);
     }
