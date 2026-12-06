@@ -40,7 +40,11 @@ if [ ! -f "$HOME/glowup.env" ]; then
   chmod 600 "$HOME/glowup.env"
   echo "Created ~/glowup.env from the example: fill in the keys, then: pm2 restart glowup"
 fi
-grep -q '^GLOWUP_PUBLIC_URL=' "$HOME/glowup.env" || echo "GLOWUP_PUBLIC_URL=https://$HOST" >> "$HOME/glowup.env"
+if ! grep -q '^GLOWUP_PUBLIC_URL=' "$HOME/glowup.env"; then
+  # A file copied from elsewhere may not end in a newline: don't glue the new line onto its last one.
+  [ -z "$(tail -c1 "$HOME/glowup.env")" ] || echo >> "$HOME/glowup.env"
+  echo "GLOWUP_PUBLIC_URL=https://$HOST" >> "$HOME/glowup.env"
+fi
 
 GLOWUP_ENV="$HOME/glowup.env" pm2 startOrReload deploy/ecosystem.config.cjs --update-env
 pm2 save

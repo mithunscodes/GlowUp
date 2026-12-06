@@ -2,6 +2,7 @@
 # Create a Lightsail server for Glow-Up and set it up, from a Mac with the AWS CLI signed in.
 #   bash deploy/lightsail.sh            # shows the plan and the monthly price, creates nothing
 #   bash deploy/lightsail.sh --yes      # creates it
+#   GLOWUP_ENV=~/path/.env bash deploy/lightsail.sh --yes   # also copies the keys up (never into git)
 # Region defaults to the AWS CLI's own (set AWS_REGION to change it).
 set -euo pipefail
 NAME="${GLOWUP_INSTANCE:-glowup}"
@@ -33,6 +34,18 @@ aws lightsail put-instance-public-ports --instance-name "$NAME" --port-infos \
 IP="$(aws lightsail get-static-ip --static-ip-name "$NAME-ip" --query staticIp.ipAddress --output text)"
 echo "Server $IP: waiting for SSH…"
 until ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "ubuntu@$IP" true 2>/dev/null; do sleep 5; done
+if [ -n "${GLOWUP_ENV:-}" ]; then
+  # The keys go straight to the server's home folder, readable by its user only.
+  ssh -i "$KEY" "ubuntu@$IP" 'umask 077; cat > glowup.env' < "$GLOWUP_ENV"
+  echo "Copied the keys to the server."
+fi
 ssh -i "$KEY" "ubuntu@$IP" "git clone -q https://github.com/mithunscodes/GlowUp.git 2>/dev/null || true; bash GlowUp/deploy/setup-server.sh $IP"
-echo "Next: copy the keys:  scp -i $KEY <your .env> ubuntu@$IP:glowup.env"
-echo "then run the setup again (it adds GLOWUP_PUBLIC_URL and restarts):  ssh -i $KEY ubuntu@$IP 'bash GlowUp/deploy/setup-server.sh $IP'"
+HOST="$(echo "$IP" | tr . -).sslip.io"
+if [ -n "${GLOWUP_ENV:-}" ]; then
+  echo "Checking https://$HOST from here (the certificate can take a minute)…"
+  sleep 20
+  node "$(dirname "$0")/../scripts/check-deploy.mjs" "https://$HOST" || echo "Some checks failed: see above, and: ssh -i $KEY ubuntu@$IP pm2 logs glowup"
+else
+  echo "Next: copy the keys:  ssh -i $KEY ubuntu@$IP 'umask 077; cat > glowup.env' < <your .env>"
+  echo "then run the setup again (it adds GLOWUP_PUBLIC_URL and restarts):  ssh -i $KEY ubuntu@$IP 'bash GlowUp/deploy/setup-server.sh $IP'"
+fi
