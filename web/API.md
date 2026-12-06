@@ -50,8 +50,12 @@ Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before
 `GET /api/names/:name/revoke` → `{ tx }` (`revokeRoles(uint256(keccak256(key)), ROLE_SET_TEXT, writer)` per key).
 
 ## Ledger
-`GET /api/ledger` → `{ revenueHbar, costsHbar, marginHbar, outsidePayers, topicLink,
-  jobs: [{ at, name, payer, team: bool, revenueHbar, costsHbar, links: [{ label, href }] }] }`
+`GET /api/ledger` → `{ revenueHbar, costsHbar, marginHbar, modelUsd, outsidePayers, outsideJobs, teamJobs, agentJobs, topicLink,
+  jobs: [{ at, name, payer, team: bool, stage: 'drafted'|'written', via: 'web'|'x402', revenueHbar, costsHbar, modelUsd, sepoliaGasEth, links: [{ label, href }] }] }`
+
+Every number comes from receipts on the HCS topic. A job posts a `drafted` receipt once it is paid and interviewed, and a `written` one after the owner approves; the ledger keeps the latest per job, so each job counts once. Team payers (`GLOWUP_TEAM_PAYERS`) earn nothing and are listed apart. Cached for 15 s.
+
+Errors: `400` bad name or path, `403` bad approval signature, `409` wrong job state, `413` body over 256 KB, `429` too many requests or live logs (see `retry-after`), `503` not set up for payments or too many unpaid jobs open.
 
 ## For agents (no website)
 `POST /api/x402/glowup` body `{ name, answers? }`. Without a payment it answers **402** with the price in the `PAYMENT-REQUIRED` header (x402 v2, `exact` scheme, `hedera:testnet`, asset `0.0.0`, amount in tinybars). Send the signed payment in `PAYMENT-SIGNATURE` and it answers 200 `{ jobId, status, events, approve, note }`, with `PAYMENT-RESPONSE` carrying the settlement. A name with too little public information gets **422** with the three questions, before any money is asked for. `GET` on the same path returns the same 402, for tools that probe with GET.
