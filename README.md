@@ -79,7 +79,7 @@ A full walk-through with code is in [docs/for-other-teams.md](docs/for-other-tea
 | Glow-Up's Hedera account | [0.0.11750918](https://hashscan.io/testnet/account/0.0.11750918) |
 | HCS job ledger topic | [0.0.11750936](https://hashscan.io/testnet/topic/0.0.11750936) |
 | glowup.eth, haikusmith.eth, fxquoter.eth, bareagent.eth | [ENS app (Sepolia)](https://sepolia.app.ens.domains/haikusmith.eth) |
-| A full run: customer paid 0.5 HBAR | [HashScan](https://hashscan.io/testnet/transaction/1796526352.916511829) |
+| A full run (a team test at a lower test price: 0.5 HBAR) | [HashScan](https://hashscan.io/testnet/transaction/1796526352.916511829) |
 | Glow-Up's paid x402 test call to haikusmith.eth | [HashScan](https://hashscan.io/testnet/transaction/0.0.11755669-1796526349-364371956) |
 | Owner's permission grant (Sepolia) | [Etherscan](https://sepolia.etherscan.io/tx/0xfd66334ff0fe75d849a97785980b1e5d5f7dcf986fc4db71bb344ffaed6462ea) |
 | Glow-Up's write of the profile | [Etherscan](https://sepolia.etherscan.io/tx/0xc57de680370f044cab9212d1855e25eba35ca47c6a17821f2c33594a0508fb79) |
