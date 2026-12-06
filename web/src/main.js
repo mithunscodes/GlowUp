@@ -378,6 +378,7 @@ async function ledger() {
     const l = await api.ledger();
     const jobs = l.jobs ?? [];
     document.getElementById('books').innerHTML = `
+      ${l.stale ? `<p class="error">The Hedera mirror node isn't answering, so these are the books as of ${esc(new Date(l.staleSince).toLocaleTimeString())}.</p>` : ''}
       <div class="totals">
         <div><span>${esc(l.revenueHbar)}</span>HBAR earned</div>
         <div><span>${esc(l.costsHbar)}</span>HBAR spent</div>

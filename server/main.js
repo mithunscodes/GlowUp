@@ -16,7 +16,7 @@ import { makeEnsWriter } from './ens-write.js';
 import { verifyApproval } from './approval.js';
 import { makeMirror, waitForPayment } from './hedera.js';
 import { makeHcs } from './hcs.js';
-import { readTopic, summarize } from './ledger.js';
+import { readTopic, summarize, cachedLedger } from './ledger.js';
 import { makeTestCaller } from './testcall.js';
 import { createApp } from './app.js';
 import { makeRateLimiter } from './ratelimit.js';
@@ -80,14 +80,9 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
     if (n) console.log(`Swept ${n} expired unpaid job(s)`);
   }, 60 * 60 * 1000).unref();
 
-  let ledgerCache = { at: 0, value: null };
-  async function ledger() {
-    if (!settings.topicId) return summarize([], { topicId: 'none' });
-    if (Date.now() - ledgerCache.at < 15_000 && ledgerCache.value) return ledgerCache.value;
-    const value = summarize(await readTopic({ mirror, topicId: settings.topicId }), { topicId: settings.topicId, team: settings.team });
-    ledgerCache = { at: Date.now(), value };
-    return value;
-  }
+  const ledger = settings.topicId
+    ? cachedLedger(async () => summarize(await readTopic({ mirror, topicId: settings.topicId }), { topicId: settings.topicId, team: settings.team }))
+    : async () => summarize([], { topicId: 'none' });
 
   const publicUrl = (env.GLOWUP_PUBLIC_URL ?? `http://localhost:${settings.port}`).replace(/\/$/, '');
   const checkName = async (name) => {

@@ -60,3 +60,29 @@ test('ledger rows carry the receipt\'s context fingerprint', async () => {
   const l = summarize([{ type: 'job', job: 'j1', sequence: 1, name: 'a.eth', stage: 'written', contextHash: 'abc' }, { type: 'job', job: 'j2', sequence: 2, name: 'b.eth' }], { topicId: '0.0.1' });
   assert.deepEqual(l.jobs.map((j) => j.contextHash), [null, 'abc']);
 });
+
+test('cachedLedger shares one read, caches it, and serves the last good ledger when the mirror fails', async () => {
+  const { cachedLedger } = await import('../ledger.js');
+  let t = 0, reads = 0, fail = false;
+  const ledger = cachedLedger(async () => {
+    reads++;
+    await new Promise((r) => setTimeout(r, 5));
+    if (fail) throw new Error('mirror down');
+    return { jobs: [reads] };
+  }, { ttl: 100, now: () => t });
+  await assert.rejects(async () => { fail = true; await ledger(); }, /mirror down/, 'no good ledger yet: the error shows');
+  fail = false;
+  const [a, b] = await Promise.all([ledger(), ledger()]);
+  assert.equal(a, b);
+  assert.equal(reads, 2, 'two requests at once share one read');
+  await ledger();
+  assert.equal(reads, 2, 'cached');
+  t = 200; fail = true;
+  const stale = await ledger();
+  assert.equal(stale.stale, true);
+  assert.deepEqual(stale.jobs, [2]);
+  t = 300; fail = false;
+  const fresh = await ledger();
+  assert.equal(fresh.stale, undefined);
+  assert.deepEqual(fresh.jobs, [4]);
+});

@@ -74,3 +74,26 @@ export function summarize(messages, { topicId, team = [] } = {}) {
     jobs: jobs.reverse().map(({ _rev, _cost, ...j }) => j),
   };
 }
+
+// Caches the ledger for `ttl` ms. Requests that arrive while it is being read
+// share one read. If the mirror node fails, the last good ledger is served,
+// marked stale, until a read succeeds again.
+export function cachedLedger(load, { ttl = 15_000, now = Date.now } = {}) {
+  let value = null, at = 0, inflight = null;
+  return async function ledger() {
+    if (value && now() - at < ttl) return value;
+    inflight ??= (async () => {
+      try {
+        value = { ...(await load()) };
+        at = now();
+        return value;
+      } catch (err) {
+        if (value) return { ...value, stale: true, staleSince: at };
+        throw err;
+      } finally {
+        inflight = null;
+      }
+    })();
+    return inflight;
+  };
+}
