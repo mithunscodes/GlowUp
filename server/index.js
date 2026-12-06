@@ -27,6 +27,7 @@ import { DEMO_AGENTS, makeDemoRoute } from './demo-agents.js';
 import { freeCheck, runInterview, gatherSources, makeRecordReader, makeSafeFetch } from '../interview/index.js';
 import { READ_KEYS } from '../interview/records.js';
 import { extractiveClient } from '../interview/extractive.js';
+import { withDevRecords, loadDevRecords } from './dev-records.js';
 
 const env = loadEnv();
 const settings = readSettings(env);
@@ -35,7 +36,9 @@ const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 const publicClient = createPublicClient({ chain: sepolia, transport: viemHttp(settings.sepoliaRpc, { timeout: 30_000 }) });
 const inspect = makeEnsReader({ client: publicClient });
-const readRecordsRaw = makeRecordReader({ client: publicClient });
+const devRecords = loadDevRecords(env.GLOWUP_DEV_RECORDS);
+if (Object.keys(devRecords).length) console.warn(`Development mode: local record overlay for ${Object.keys(devRecords).join(', ')}`);
+const readRecordsRaw = withDevRecords(makeRecordReader({ client: publicClient }), devRecords);
 // GLOWUP_ALLOW_HOSTS=localhost lets a local run interview the demo agents on this machine.
 const allowHosts = (env.GLOWUP_ALLOW_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean);
 if (allowHosts.length) console.warn(`Development mode: fetching from ${allowHosts.join(', ')} is allowed`);
