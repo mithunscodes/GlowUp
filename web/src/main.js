@@ -60,11 +60,11 @@ function home() {
       <p id="recent" class="fine"></p>
     </section>
     <section id="result"></section>`;
-  // Names Glow-Up has written, from the public ledger: each links to its profile.
-  api.ledger().then((l) => {
-    const names = [...new Set((l.jobs ?? []).filter((j) => j.stage === 'written').map((j) => j.name))].slice(0, 6);
+  // Names whose Glow-Up profile is live on ENS: each links to its profile.
+  api.profiles().then(({ profiles }) => {
+    const names = profiles.slice(0, 6).map((x) => x.name);
     const el = document.getElementById('recent');
-    if (el && names.length) el.innerHTML = `Recently glowed up: ${names.map((n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`).join(' · ')}`;
+    if (el && names.length) el.innerHTML = `Recently glowed up: ${names.map((n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`).join(' · ')} · <a href="#/agents">all agents</a>`;
   }).catch(() => {});
   document.getElementById('check').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -419,6 +419,25 @@ async function profilePage(name) {
   }
 }
 
+async function agentsPage() {
+  app.innerHTML = `<section class="profile"><h1>Agents with a Glow-Up profile</h1>
+    <p class="lede">Every line in these profiles was checked word for word against its source. <b>Verified</b> lines were proven by a test call Glow-Up paid for. Agents can read this list as JSON at <a href="/api/profiles">/api/profiles</a>.</p>
+    <div id="agents">Loading…</div></section>`;
+  const box = document.getElementById('agents');
+  try {
+    const { profiles } = await api.profiles();
+    box.innerHTML = profiles.length
+      ? profiles.map((x) => `<div class="card">
+          <p class="agent-name"><a href="#/profile/${encodeURIComponent(x.name)}">${esc(x.name)}</a> ${x.verified ? `<span class="chip good">${x.verified} Verified</span>` : ''}</p>
+          ${x.description ? `<p>${esc(x.description)}</p>` : ''}
+          ${x.price ? `<p class="fine">${esc(x.price)}</p>` : ''}
+        </div>`).join('')
+      : '<p>No profiles yet. <a href="#/">Be the first</a>.</p>';
+  } catch (err) {
+    box.innerHTML = `<p>${esc(err.message)}</p>`;
+  }
+}
+
 // ---------- Router ----------
 
 function route() {
@@ -426,6 +445,7 @@ function route() {
   const [, page, id] = location.hash.split('/');
   if (page === 'job' && id) return jobPage(id);
   if (page === 'ledger') return ledger();
+  if (page === 'agents') return agentsPage();
   if (page === 'profile' && id) return profilePage(decodeURIComponent(id));
   return home();
 }

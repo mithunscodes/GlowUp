@@ -24,6 +24,7 @@ export const api = {
   grant: (name, keys) => call(`/api/names/${encodeURIComponent(name)}/grant?keys=${keys.map(encodeURIComponent).join(',')}`),
   revoke: (name) => call(`/api/names/${encodeURIComponent(name)}/revoke`),
   ledger: () => call('/api/ledger'),
+  profiles: () => call('/api/profiles'),
   profile: (name) => call(`/api/profiles/${encodeURIComponent(name)}`),
   events: (id) => new EventSource(`${BASE}/api/jobs/${id}/events`),
 };
