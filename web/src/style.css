@@ -109,3 +109,13 @@ ul.plain li { margin: 8px 0; line-height: 1.5; }
 .agent-name a { color: inherit; text-decoration: none; }
 .agent-name a:hover { text-decoration: underline; }
 .note { background: var(--glow-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+
+/* Home: how it works, hidden once a check result is showing. */
+.how { margin-top: 40px; }
+#result:not(:empty) + .how { display: none; }
+.how ol { list-style: none; counter-reset: step; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.how li { counter-increment: step; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.how li::before { content: counter(step); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--glow-soft); color: var(--ink); font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+.how li b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+@media (max-width: 780px) { .how ol { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .how ol { grid-template-columns: 1fr; } }

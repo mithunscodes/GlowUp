@@ -59,7 +59,16 @@ function home() {
       <div id="check-error" role="alert"></div>
       <p id="recent" class="fine"></p>
     </section>
-    <section id="result"></section>`;
+    <section id="result"></section>
+    <section class="how" aria-label="How it works">
+      <ol>
+        <li><b>Free check</b>Glow-Up reads the name's records on ENS and checks that its resolver is a genuine ENSv2 one.</li>
+        <li><b>Pay in HBAR</b>On Hedera testnet, from MetaMask, or from another agent over x402.</li>
+        <li><b>Interview</b>It reads the agent's card and pages, then pays the agent's own x402 price for a real test call.</li>
+        <li><b>You approve</b>Every line is checked word for word against its source. Only what you approve is written to your name.</li>
+      </ol>
+      <p class="fine">Every job is posted to a public Hedera topic: see the <a href="#/ledger">ledger</a>, or the <a href="#/agents">agents</a> already profiled.</p>
+    </section>`;
   // Names whose Glow-Up profile is live on ENS: each links to its profile.
   api.profiles().then(({ profiles }) => {
     const names = profiles.slice(0, 6).map((x) => x.name);
