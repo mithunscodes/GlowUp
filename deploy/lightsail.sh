@@ -39,7 +39,9 @@ case "$OLD_BUNDLE" in *ipv6*)
   echo "Delete it (aws lightsail delete-instance --instance-name $NAME --region $REGION) and run this again."
   exit 1;;
 esac
+CREATED=""
 if ! aws lightsail get-instance --instance-name "$NAME" >/dev/null 2>&1; then
+  CREATED=1
   aws lightsail create-instances --instance-names "$NAME" --availability-zone "$ZONE" \
     --blueprint-id "$BLUEPRINT" --bundle-id "$BUNDLE" --key-pair-name "$NAME-key" >/dev/null
 fi
@@ -49,8 +51,14 @@ aws lightsail attach-static-ip --static-ip-name "$NAME-ip" --instance-name "$NAM
 aws lightsail put-instance-public-ports --instance-name "$NAME" --port-infos \
   fromPort=22,toPort=22,protocol=tcp fromPort=80,toPort=80,protocol=tcp fromPort=443,toPort=443,protocol=tcp >/dev/null
 IP="$(aws lightsail get-static-ip --static-ip-name "$NAME-ip" --query staticIp.ipAddress --output text)"
+# A new server behind the same static IP has a new host key: forget the old one.
+[ -z "$CREATED" ] || ssh-keygen -R "$IP" >/dev/null 2>&1 || true
 echo "Server $IP: waiting for SSH…"
-until ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "ubuntu@$IP" true 2>/dev/null; do sleep 5; done
+for i in $(seq 1 60); do
+  ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -o BatchMode=yes "ubuntu@$IP" true 2>/dev/null && break
+  [ "$i" = 60 ] && { echo "No SSH on $IP after 5 minutes. Check the server in the Lightsail console, and that port 22 is open."; exit 1; }
+  sleep 5
+done
 if [ -n "${GLOWUP_ENV:-}" ]; then
   # The keys go straight to the server's home folder, readable by its user only.
   ssh -i "$KEY" "ubuntu@$IP" 'umask 077; cat > glowup.env' < "$GLOWUP_ENV"
