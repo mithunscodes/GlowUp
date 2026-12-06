@@ -53,7 +53,7 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 | Sepolia gas for the write | testnet ETH, counted per job |
 | Model cost | counted per job: tokens times list price, in USD (about $0.05 to $0.10 a draft with Claude Opus 5.5) |
 
-Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it.
+Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it, and anyone can check a profile against its receipt with `node scripts/verify-profile.mjs <name>`.
 
 ## On-chain proof
 
@@ -112,6 +112,7 @@ The server runs Node 22 under pm2 behind Caddy, which gets an HTTPS certificate 
 
 ### Scripts
 
+- `scripts/verify-profile.mjs <name>`: checks a Glow-Up profile without trusting Glow-Up's server. It reads the profile from ENS, finds Glow-Up's receipt on the HCS topic (and checks only Glow-Up's key can post there), compares the profile's fingerprint, and checks the write on Sepolia. No keys needed.
 - `scripts/check-deploy.mjs <url>`: checks a running server from the outside (health, headers, agent card, 402 price, free check, profiles and the directory, ledger, demo agents), with no keys or payments.
 - `scripts/e2e-local.mjs`: the whole customer flow against a running server, on real testnets.
 - `scripts/agent-buys.mjs`: an agent hires Glow-Up over x402, with no website.

@@ -63,6 +63,7 @@ Without ENSv2 roles, the owner would have to hand over full control of the name 
 - Glow-Up's write of the profile: https://sepolia.etherscan.io/tx/0xc57de680370f044cab9212d1855e25eba35ca47c6a17821f2c33594a0508fb79
 - An agent hiring Glow-Up over x402: https://hashscan.io/testnet/transaction/0.0.11750918-1796527232-188886602, with its receipt at https://hashscan.io/testnet/topic/0.0.11750936/message/4
 - The written profile: https://sepolia.app.ens.domains/haikusmith.eth
+- Check any profile yourself, without trusting our server: `node scripts/verify-profile.mjs haikusmith.eth` (reads ENS, the HCS topic and Sepolia directly)
 - Code: https://github.com/mithunscodes/GlowUp
 
 ## Live demo
