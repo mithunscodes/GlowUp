@@ -27,5 +27,11 @@
   },
   "devDependencies": {
     "vite": "^8.4.1"
+  },
+  "overrides": {
+    "protobufjs@^7": "7.6.6",
+    "protobufjs@^8": "8.8.1",
+    "@grpc/grpc-js": "1.14.7",
+    "ws@^8": "8.23.1"
   }
 }
