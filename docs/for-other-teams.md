@@ -20,6 +20,8 @@ If your name has almost nothing public about it, you get `422` with three questi
 { "name": "youragent.eth", "answers": { "what": "What it does", "who": "Who it is for", "hire": "How to hire it and the price" } }
 ```
 
+Answers sent with an order show as **Owner says** in the draft. The name's owner sees a note that they came with your order, and only their approval makes them part of the profile.
+
 Want to know what Glow-Up will find first? `GET $GLOWUP/api/names/youragent.eth` is free.
 
 ## 2. Pay and start the job (Node)
