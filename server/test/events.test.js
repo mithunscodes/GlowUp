@@ -47,3 +47,32 @@ test('a closed page stops receiving', () => {
   req.emit('close');
   assert.equal(events.count(job.id), 0);
 });
+
+test('caps open live logs per job and in total', () => {
+  const store = makeStore();
+  const events = makeEvents(store, { maxPerJob: 2, maxTotal: 3 });
+  const a = store.create({ status: 'interviewing' });
+  const b = store.create({ status: 'interviewing' });
+  const reqs = [new EventEmitter(), new EventEmitter()];
+  events.subscribe(a.id, reqs[0], fakeRes());
+  events.subscribe(a.id, reqs[1], fakeRes());
+  assert.throws(() => events.subscribe(a.id, new EventEmitter(), fakeRes()), (e) => e.status === 429);
+  events.subscribe(b.id, new EventEmitter(), fakeRes());
+  assert.throws(() => events.subscribe(b.id, new EventEmitter(), fakeRes()), (e) => e.status === 503);
+  assert.equal(events.count(), 3);
+  reqs[0].emit('close');
+  assert.equal(events.count(), 2);
+  events.done(b.id);
+  assert.equal(events.count(), 1);
+  events.subscribe(b.id, new EventEmitter(), fakeRes());
+  assert.equal(events.count(), 2);
+});
+
+test('a finished job can always be replayed, whatever the cap', () => {
+  const store = makeStore();
+  const events = makeEvents(store, { maxPerJob: 0, maxTotal: 0 });
+  const job = store.create({ status: 'done', log: [{ text: 'old' }] });
+  const res = fakeRes();
+  events.subscribe(job.id, new EventEmitter(), res);
+  assert.equal(res.ended, true);
+});
