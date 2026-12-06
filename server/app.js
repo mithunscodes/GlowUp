@@ -6,7 +6,7 @@ import { grantTx, revokeTx } from './ens-tx.js';
 import { clientKey } from './ratelimit.js';
 import { cleanName } from './names.js';
 
-export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes }) {
+export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {} }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
   async function route(req, res, url) {
     let p;
@@ -26,7 +26,7 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       throw new HttpError(404, 'Not found');
     }
 
-    if (p[1] === 'health' && method === 'GET') return send(res, 200, { ok: true });
+    if (p[1] === 'health' && method === 'GET') return send(res, 200, { ok: true, ...health });
 
     // Free check
     if (p[1] === 'names' && p.length === 3 && method === 'GET') {

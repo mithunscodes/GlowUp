@@ -1,5 +1,6 @@
 // Builds the Glow-Up server from settings, without listening, so tests can boot it.
 // server/index.js loads the environment and calls this.
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,7 +135,11 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   const freeRecords = cached((name) => readRecordsRaw(name, READ_KEYS));
   const freeCheckCached = cached((name) => checkName(name));
 
+  const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  // What this instance can do, for uptime checks and the deploy script. No secrets.
+  const health = { version, takingJobs: hasKey, hcs: !!hcs, testCalls: !!testCall, model: !modelClient };
   const app = createApp({
+    health,
     extraRoutes,
     freeRoutes: { inspect: freeInspect, readRecords: freeRecords, freeCheck: freeCheckCached },
     limit: makeRateLimiter({ perMinute: Number(env.GLOWUP_RATE_PER_MIN ?? 60), burst: 20 }),

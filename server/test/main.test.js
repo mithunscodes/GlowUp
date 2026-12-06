@@ -22,6 +22,11 @@ test('boots without keys and reports free-check-only mode', async () => {
     assert.match(s.describe, /drafting without a model/);
     const health = await fetch(`${s.base}/api/health`);
     assert.equal(health.status, 200);
+    const h = await health.json();
+    assert.equal(h.ok, true);
+    assert.equal(h.takingJobs, false);
+    assert.equal(h.model, false);
+    assert.match(h.version, /^\d+\.\d+\.\d+/);
   } finally { await s.stop(); }
 });
 
