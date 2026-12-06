@@ -124,8 +124,8 @@ http.createServer(async (req, res) => {
     if (p[1] === 'jobs' && p.length === 3) return send(res, 200, job);
     if (p[1] === 'profiles' && p.length === 2 && req.method === 'GET') {
       const all = [
-        { name: 'haikusmith.eth', description: 'Writes a haiku about any topic you send it.', class: 'agent', verified: 1, lines: 3, price: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', updated: '2026-12-06', profile: '/api/profiles/haikusmith.eth' },
-        { name: 'fxquoter.eth', description: 'Quotes foreign exchange rates on request.', class: 'agent', verified: 0, lines: 2, price: null, updated: '2026-12-06', profile: '/api/profiles/fxquoter.eth' },
+        { name: 'haikusmith.eth', description: 'Writes a haiku about any topic you send it.', class: 'agent', avatar: avatarDataUri('haikusmith.eth'), verified: 1, lines: 3, price: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', updated: '2026-12-06', profile: '/api/profiles/haikusmith.eth' },
+        { name: 'fxquoter.eth', description: 'Quotes foreign exchange rates on request.', class: 'agent', avatar: null, verified: 0, lines: 2, price: null, updated: '2026-12-06', profile: '/api/profiles/fxquoter.eth' },
       ];
       const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
       return send(res, 200, { profiles: all.filter((x) => words.every((w) => `${x.name} ${x.description}`.toLowerCase().includes(w))) });
@@ -134,7 +134,7 @@ http.createServer(async (req, res) => {
       const name = decodeURIComponent(p[2]);
       if (name.startsWith('bare') || name.startsWith('thin')) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
       return send(res, 200, {
-        name, class: 'agent', matchesWrite: true, endpoints: { a2a: 'https://haiku.example.com/a2a' }, receipt: 'https://hashscan.io/testnet/topic/0.0.7777/message/12',
+        name, avatar: name.startsWith('fx') ? null : avatarDataUri(name), class: 'agent', matchesWrite: true, endpoints: { a2a: 'https://haiku.example.com/a2a' }, receipt: 'https://hashscan.io/testnet/topic/0.0.7777/message/12',
         profile: {
           profile_by: 'glowup.eth', updated: '2026-12-06', verified: 1,
           description: 'Writes a haiku about any topic you send it.',

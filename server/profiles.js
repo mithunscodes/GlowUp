@@ -9,6 +9,17 @@ import { cleanName } from './names.js';
 
 const WROTE = new Set(['written', 'approved']);
 
+// The avatar record, passed on only when it is safe as an image's src: a data:
+// URI of an SVG, PNG, JPEG or WebP image, or an https URL. Anything else is null.
+// Pages must only ever use it as an <img> src, never inline an SVG into the page.
+export function safeAvatar(value) {
+  if (typeof value !== 'string' || value.length > 100_000) return null;
+  const v = value.trim();
+  if (/^data:image\/(svg\+xml|png|jpeg|webp)(;base64)?,[A-Za-z0-9+/=%._~-]*$/.test(v)) return v;
+  if (/^https:\/\/[^\s"'<>`\\]+$/.test(v)) return v;
+  return null;
+}
+
 export function makeProfiles({ readRecords, ledger, latestReceipt = () => null }) {
   // Glow-Up's own record of writing this name: the newest written job on the
   // public ledger (newest first), or a finished job on this server.
@@ -45,7 +56,7 @@ export function makeProfiles({ readRecords, ledger, latestReceipt = () => null }
         if (!proof || matches(proof, records['agent-context']) === false) return null;
         const price = profile.lines.find((l) => l.section === 'price')?.text ?? null;
         const text = [name, profile.description, ...profile.lines.map((l) => l.text)].join('\n').toLowerCase();
-        return { name, description: profile.description ?? null, class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}`, text };
+        return { name, description: profile.description ?? null, avatar: safeAvatar(records.avatar), class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}`, text };
       } catch {
         return null;
       }
@@ -76,7 +87,7 @@ export function makeProfiles({ readRecords, ledger, latestReceipt = () => null }
     }
     return {
       status: 200,
-      body: { name, profile: parsed, class: records.class ?? null, endpoints, receipt: proof.receipt, matchesWrite: matches(proof, records['agent-context']) },
+      body: { name, profile: parsed, avatar: safeAvatar(records.avatar), class: records.class ?? null, endpoints, receipt: proof.receipt, matchesWrite: matches(proof, records['agent-context']) },
     };
   }
 

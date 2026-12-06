@@ -140,8 +140,9 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
       { name: 'edited.eth', stage: 'approved', contextHash: contextHash('what Glow-Up wrote'), links: [{ label: 'HCS', href: 'https://hashscan.io/testnet/topic/0.0.11750936/message/9' }] },
     ] }),
     readRecords: async (name) => {
-      if (name === 'haikusmith.eth') return { 'agent-context': context, class: 'Agent', glowup: 'hcs:0.0.11750936/1', 'agent-endpoint[a2a]': 'https://haiku.example.com/a2a', 'agent-endpoint[web]': 'javascript:alert(1)' };
-      if (name === 'faker.eth' || name === 'edited.eth') return { 'agent-context': context };
+      if (name === 'haikusmith.eth') return { 'agent-context': context, class: 'Agent', avatar: 'data:image/svg+xml;base64,PHN2Zy8+', glowup: 'hcs:0.0.11750936/1', 'agent-endpoint[a2a]': 'https://haiku.example.com/a2a', 'agent-endpoint[web]': 'javascript:alert(1)' };
+      if (name === 'faker.eth') return { 'agent-context': context };
+      if (name === 'edited.eth') return { 'agent-context': context, avatar: 'javascript:alert(1)' };
       return { description: 'haiku bot' };
     },
     serveSite: async (_p, res) => res.end('site'),
@@ -158,7 +159,10 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
     const faked = await fetch(`${base}/api/profiles/faker.eth`);
     assert.equal(faked.status, 404, 'a profile Glow-Up never wrote is not served');
     assert.match((await faked.json()).error, /no record of writing it/);
-    assert.equal((await (await fetch(`${base}/api/profiles/edited.eth`)).json()).matchesWrite, false);
+    assert.equal(r.avatar, 'data:image/svg+xml;base64,PHN2Zy8+');
+    const edited = await (await fetch(`${base}/api/profiles/edited.eth`)).json();
+    assert.equal(edited.matchesWrite, false);
+    assert.equal(edited.avatar, null, 'an unsafe avatar record becomes null');
     assert.deepEqual(r.endpoints, { a2a: 'https://haiku.example.com/a2a' }, 'only https endpoints are passed on');
     assert.equal((await fetch(`${base}/api/profiles/bareagent.eth`)).status, 404);
     assert.equal((await fetch(`${base}/api/profiles/nope`)).status, 400);
@@ -186,7 +190,7 @@ test('profiles directory lists written names that still have a Glow-Up profile',
       ] };
     },
     readRecords: async (name) => {
-      if (name === 'haikusmith.eth' || name === 'edited.eth') return { 'agent-context': context, class: 'Agent' };
+      if (name === 'haikusmith.eth' || name === 'edited.eth') return { 'agent-context': context, class: 'Agent', avatar: 'https://example.com/haiku.png' };
       if (name === 'gone.eth') throw new Error('rpc down');
       return {};
     },
@@ -201,11 +205,23 @@ test('profiles directory lists written names that still have a Glow-Up profile',
     assert.equal(r.profiles[0].verified, 1);
     assert.equal(r.profiles[0].price, 'One haiku costs 0.05 HBAR.');
     assert.equal(r.profiles[0].profile, '/api/profiles/haikusmith.eth');
+    assert.equal(r.profiles[0].avatar, 'https://example.com/haiku.png');
     assert.equal(r.profiles[0].text, undefined);
     assert.equal((await (await fetch(`${base}/api/profiles?q=HAIKU%20paid`)).json()).profiles.length, 1);
     assert.equal((await (await fetch(`${base}/api/profiles?q=weather`)).json()).profiles.length, 0);
     assert.equal(ledgerCalls, 1, 'the directory is cached for a minute');
   } finally { server.close(); }
+});
+
+test('safeAvatar passes on only image data: URIs and https URLs', async () => {
+  const { safeAvatar } = await import('../profiles.js');
+  for (const ok of ['data:image/svg+xml;base64,PHN2Zy8+', 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,/9j/4A==', 'data:image/webp;base64,UklGRg==', 'https://example.com/a.png']) {
+    assert.equal(safeAvatar(ok), ok);
+  }
+  for (const bad of [undefined, null, 42, '', 'http://example.com/a.png', 'javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD4=', 'data:image/gif;base64,R0lGOD==',
+    'data:image/svg+xml,<svg onload=alert(1)>', 'https://example.com/a.png" onerror="x', 'ipfs://bafy', 'eip155:1/erc721:0xabc/1', `data:image/png;base64,${'A'.repeat(100_001)}`]) {
+    assert.equal(safeAvatar(bad), null, String(bad).slice(0, 40));
+  }
 });
 
 test('mapLimit keeps order and never runs more than the limit at once', async () => {
