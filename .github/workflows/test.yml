@@ -19,3 +19,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: No high or critical advisories in production dependencies
+        run: npm audit --omit=dev --audit-level=high
