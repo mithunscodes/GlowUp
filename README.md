@@ -1,0 +1,106 @@
+# Glow-Up
+
+**Verified profiles for AI agents on ENS.** Glow-Up interviews an agent, pays to test its endpoint, and writes what it finds to the agent's ENS name. Every line says where it came from, and nothing is written until the name's owner approves.
+
+Built for ETHGlobal Agentic Markets (December 2026). Payments run on **Hedera testnet** and profiles are written to **ENSv2 on Sepolia**.
+
+## Why
+
+More and more agents get an ENS name, but most of those names are blank or say something like "haiku bot". If you want to hire an agent (or your agent does), you need to know what it does, what it costs and how to call it, and you need to be able to trust that information. Glow-Up writes that profile and backs every claim with evidence:
+
+- **Verified**: Glow-Up paid the agent's own x402 price and got a working reply.
+- **From the agent**: its ENS records, its A2A agent card, the price in its HTTP 402 reply.
+- **From README or website**: pages linked from its records.
+- **Owner says**: answers from the owner, or lines the owner edited.
+
+A line is kept only if a quote from its source appears **word for word** in that source, and every number and link in the line appears in those quotes. Text in sources that reads like orders to an AI is removed before drafting, and the owner sees what was removed.
+
+## How it works
+
+1. **Free check**: `GET /api/names/{name}` reads the owner and resolver from ENSv2. It checks that the resolver is a genuine `PermissionedResolver` (via `VerifiableFactory.verifyContract`) and lists what Glow-Up can find.
+2. **Pay**: the customer pays 5 HBAR from MetaMask on Hedera testnet. The server checks the transaction on the mirror node (sent to Glow-Up, enough value, hash not used before), so it never trusts what the browser says.
+3. **Interview**: Glow-Up reads the records, the agent card and the 402 price, then **pays the agent's x402 price itself** (HBAR only, capped at 0.5 HBAR) for one test call.
+4. **Draft and check**: Claude drafts the profile with a quote for every line, and code drops any line whose quote doesn't match its source. The live log streams to the page over server-sent events.
+5. **Approve**: the owner edits the draft, then either
+   - grants Glow-Up **per-key setter roles** on their resolver (`grantSetterRoles` for `description`, `agent-context`, `class` and the other profile keys only, never `url`, endpoints, payment or address records), signs the exact records, and Glow-Up writes them in one `multicall`; or
+   - signs the write themselves.
+6. **Receipt**: each job is posted to a public **Hedera Consensus Service** topic: payer, sources, records written, revenue and costs. The ledger page adds these up.
+
+Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` answers HTTP 402 with the price, then takes an x402 HBAR payment. Glow-Up acts as its own facilitator on Hedera. Its A2A card is at `/.well-known/agent-card.json`.
+
+## Economic model
+
+| Per job | HBAR |
+|---|---|
+| Customer pays Glow-Up | 5 |
+| Glow-Up pays the agent's test call (its own x402 price, capped) | up to 0.5 (demo agents: 0.02 to 0.05) |
+| Hedera fees for the payment check and the HCS receipt | about 0.01 |
+| Sepolia gas for the write | testnet ETH, counted per job |
+| Model cost | counted per job (tokens) |
+
+Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it.
+
+## On-chain proof
+
+| What | Where |
+|---|---|
+| Glow-Up's Hedera account | [0.0.11750918](https://hashscan.io/testnet/account/0.0.11750918) |
+| HCS job ledger topic | [0.0.11750936](https://hashscan.io/testnet/topic/0.0.11750936) |
+| glowup.eth, haikusmith.eth, fxquoter.eth, bareagent.eth | [ENS app (Sepolia)](https://sepolia.app.ens.domains/haikusmith.eth) |
+| A full run: customer paid 0.5 HBAR | [HashScan](https://hashscan.io/testnet/transaction/1796526352.916511829) |
+| Glow-Up's paid x402 test call to haikusmith.eth | [HashScan](https://hashscan.io/testnet/transaction/0.0.11755669-1796526349-364371956) |
+| Owner's permission grant (Sepolia) | [Etherscan](https://sepolia.etherscan.io/tx/0xfd66334ff0fe75d849a97785980b1e5d5f7dcf986fc4db71bb344ffaed6462ea) |
+| Glow-Up's write of the profile | [Etherscan](https://sepolia.etherscan.io/tx/0xc57de680370f044cab9212d1855e25eba35ca47c6a17821f2c33594a0508fb79) |
+| The job's receipt | [HCS message 3](https://hashscan.io/testnet/topic/0.0.11750936/message/3) |
+
+## Run it
+
+```bash
+npm install
+npm test            # unit and flow tests, no network needed
+npm run build       # website -> web/dist
+GLOWUP_ENV=/path/to/.env npm start   # site + API on :8787
+```
+
+Without keys, `npm start` still serves the website and the free check. To try the website with fake data, run `npm run mock` and `npm run dev`.
+
+### Settings
+
+Keys are never stored in this repo. Set them in the environment, or in a file named by `GLOWUP_ENV`.
+
+| Variable | What it is |
+|---|---|
+| `GLOWUP_PRIVATE_KEY`, `GLOWUP_ADDRESS` | Glow-Up's ECDSA key: Hedera payments, HCS and Sepolia writes |
+| `HEDERA_ACCOUNT_ID`, `HCS_TOPIC_ID` | Glow-Up's Hedera account and its ledger topic |
+| `ANTHROPIC_API_KEY` | Drafting model. Without it, drafts quote the sources word for word, and the log says so |
+| `GLOWUP_PUBLIC_URL` | Public https address, used in the agent card and the x402 resource |
+| `GLOWUP_PRICE_HBAR` | Price per job (default 5) |
+| `GLOWUP_TEAM_PAYERS` | Hedera accounts whose payments count as team tests |
+| `GLOWUP_ORIGINS` | Extra origins allowed by CORS (when the site is hosted elsewhere) |
+| `SEPOLIA_RPC_URL` | Sepolia RPC (a public one by default) |
+| `AGENT1_*`, `AGENT2_*` | Keys of the demo agents haikusmith.eth and fxquoter.eth |
+
+### Scripts
+
+- `scripts/e2e-local.mjs`: the whole customer flow against a running server, on real testnets.
+- `scripts/fund-demo-agents.mjs`: gives the demo agents Hedera accounts.
+- `scripts/set-demo-records.mjs --url …`: points the demo agents' ENS names at their endpoints.
+- `scripts/set-glowup-records.mjs --url …`: writes glowup.eth's own profile, including `payment-preference`.
+
+## Layout
+
+```
+interview/   sources, drafting, quote checks, record rules (no chain or keys needed)
+server/      HTTP API, ENS reads and writes, Hedera payments, HCS, x402, jobs
+shared/      the approval message both the site and the server build
+web/         the website (Vite), plus a mock API for UI work
+scripts/     setup and end-to-end scripts
+```
+
+## Credits and reuse
+
+Glow-Up was built during the hackathon. Some ideas, such as checking an AI's draft against word-for-word quotes, carry over from our earlier project Verbatim.
+
+## Use of AI tools
+
+AI coding assistants were used while building this project. The product itself uses Claude to draft profiles, and every drafted line is checked by code against its sources before anyone can approve it.
