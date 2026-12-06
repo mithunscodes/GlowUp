@@ -116,12 +116,31 @@ http.createServer(async (req, res) => {
       return send(res, 200, body.mode === 'direct' ? { tx: { to: '0xd6EB7Af9Db27F1B8203FAC4b2f1b334C01c972DD', data: '0xac9650d8', chainId: 11155111 } } : { txHash: '0xabc' });
     }
     if (p[1] === 'jobs' && p.length === 3) return send(res, 200, job);
-    if (p[1] === 'ledger') {
+    if (p[1] === 'profiles' && p.length === 3 && req.method === 'GET') {
+      const name = decodeURIComponent(p[2]);
+      if (name.startsWith('bare') || name.startsWith('thin')) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
       return send(res, 200, {
-        revenueHbar: '15', costsHbar: '0.27', marginHbar: '14.73', outsidePayers: 2, topicLink: 'https://hashscan.io/testnet',
+        name, class: 'agent', receipt: 'https://hashscan.io/testnet/topic/0.0.7777/message/12',
+        profile: {
+          profile_by: 'glowup.eth', updated: '2026-12-06', verified: 1,
+          description: 'Writes a haiku about any topic you send it.',
+          lines: [
+            { section: 'does', text: 'Answered a paid test call from Glow-Up with a working haiku.', label: 'Verified' },
+            { section: 'skills', text: 'Turns a topic into a 5-7-5 haiku.', label: 'From the agent' },
+            { section: 'price', text: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', label: 'From the agent' },
+          ],
+        },
+      });
+    }
+    if (p[1] === 'ledger') {
+      const link = [{ label: 'payment', href: 'https://hashscan.io/testnet' }, { label: 'HCS', href: 'https://hashscan.io/testnet' }];
+      return send(res, 200, {
+        revenueHbar: '10', costsHbar: '0.27', marginHbar: '9.73', outsidePayers: 2, outsideJobs: 2, teamJobs: 1, agentJobs: 1,
+        topicLink: 'https://hashscan.io/testnet',
         jobs: [
-          { at: Date.now() - 3600e3, name: 'fxquoter.eth', payer: '0.0.81234', revenueHbar: '5', costsHbar: '0.09', links: [{ label: 'payment', href: 'https://hashscan.io/testnet' }, { label: 'HCS', href: 'https://hashscan.io/testnet' }] },
-          { at: Date.now() - 1800e3, name: 'haikusmith.eth', payer: '0.0.70001', team: true, revenueHbar: '0', costsHbar: '0.09', links: [] },
+          { at: Date.now() - 3600e3, name: 'fxquoter.eth', payer: '0.0.81234', revenueHbar: '5', costsHbar: '0.09', stage: 'written', via: 'web', links: link },
+          { at: Date.now() - 2400e3, name: 'bareagent.eth', payer: '0.0.81299', revenueHbar: '5', costsHbar: '0.09', stage: 'drafted', via: 'x402', links: link },
+          { at: Date.now() - 1800e3, name: 'haikusmith.eth', payer: '0.0.70001', team: true, revenueHbar: '0', costsHbar: '0.09', stage: 'written', via: 'web', links: [] },
         ],
       });
     }
