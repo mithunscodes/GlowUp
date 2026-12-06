@@ -43,3 +43,9 @@ test('the route serves cards, sends paid calls to the seller, ignores others', a
   assert.deepEqual(sent, [[200, 'Haiku Smith'], [503, 'fxquoter.eth is resting (no payment set up on this server)']]);
   assert.deepEqual(calls, [{ message: 'rain' }]);
 });
+
+test('every haiku has three non-empty lines, whatever the topic hash', () => {
+  for (const topic of ['autumn rain', 'a', 'zzzzzzzzzzzz', 'Hedera', '火']) {
+    assert.ok(haiku(topic).split('\n').every((l) => l.length > 0), topic);
+  }
+});

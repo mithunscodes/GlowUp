@@ -21,7 +21,7 @@ function seedOf(text) {
 export function haiku(topic) {
   const t = String(topic ?? '').replace(/[^\p{L}\p{N} -]/gu, '').trim().slice(0, 40) || 'the ledger';
   const s = seedOf(t);
-  return [`${t}, at first light`.slice(0, 40), pick(WORDS.seven, s), pick(WORDS.five, s >> 3)].join('\n');
+  return [`${t}, at first light`.slice(0, 40), pick(WORDS.seven, s), pick(WORDS.five, s >>> 3)].join('\n');
 }
 
 export async function hbarUsd(mirror) {
