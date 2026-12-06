@@ -36,7 +36,13 @@ export function renderSources(name, sources) {
   return `Agent ENS name: ${name}\n\n${blocks.join('\n\n')}\n\nWrite the profile.`;
 }
 
-export async function draftProfile({ name, sources, client = new Anthropic(), model = process.env.GLOWUP_MODEL ?? 'claude-opus-5-5' }) {
+// A paid job is waiting on this call, so it must not hang: at most 2 minutes a try, 2 tries.
+export const MODEL_TIMEOUT_MS = 120_000;
+export function makeModelClient() {
+  return new Anthropic({ timeout: MODEL_TIMEOUT_MS, maxRetries: 1 });
+}
+
+export async function draftProfile({ name, sources, client = makeModelClient(), model = process.env.GLOWUP_MODEL ?? 'claude-opus-5-5' }) {
   const response = await client.beta.messages.parse({
     model,
     max_tokens: 16000,

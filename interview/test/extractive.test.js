@@ -36,3 +36,17 @@ test('a short record description never swallows the next record line', async () 
   const { draft } = await draftProfile({ name: 'h.eth', sources: records, client: extractiveClient() });
   assert.equal(draft.description, null);
 });
+
+test('the model client gives up instead of keeping a paid job waiting', async () => {
+  const { makeModelClient, MODEL_TIMEOUT_MS } = await import('../draft.js');
+  const saved = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY ??= 'test-key-not-used';
+  try {
+    const c = makeModelClient();
+    assert.equal(c.timeout, MODEL_TIMEOUT_MS);
+    assert.equal(c.maxRetries, 1);
+    assert.ok(MODEL_TIMEOUT_MS * (c.maxRetries + 1) <= 5 * 60_000, 'at most 5 minutes in all');
+  } finally {
+    if (saved === undefined) delete process.env.ANTHROPIC_API_KEY;
+  }
+});
