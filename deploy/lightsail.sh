@@ -1,0 +1,37 @@
+#!/bin/bash
+# Create a Lightsail server for Glow-Up and set it up, from a Mac with the AWS CLI signed in.
+#   bash deploy/lightsail.sh            # shows the plan and the monthly price, creates nothing
+#   bash deploy/lightsail.sh --yes      # creates it
+# Region defaults to the AWS CLI's own (set AWS_REGION to change it).
+set -euo pipefail
+NAME="${GLOWUP_INSTANCE:-glowup}"
+REGION="${AWS_REGION:-$(aws configure get region)}"
+KEY="$HOME/.ssh/glowup-lightsail.pem"
+aws() { command aws --region "$REGION" "$@"; }
+
+aws sts get-caller-identity --query Arn --output text >/dev/null
+ZONE="$(aws lightsail get-regions --include-availability-zones --query "regions[?name=='$REGION'].availabilityZones[0].zoneName" --output text)"
+# Smallest Linux plan with at least 1 GB of memory (the build needs it).
+read -r BUNDLE PRICE RAM <<<"$(aws lightsail get-bundles --query "bundles[?isActive && contains(supportedPlatforms, 'LINUX_UNIX') && ramSizeInGb >= \`1\`] | sort_by(@, &price)[0].[bundleId, price, ramSizeInGb]" --output text)"
+BLUEPRINT="$(aws lightsail get-blueprints --query "blueprints[?starts_with(blueprintId, 'ubuntu_24')].blueprintId | [0]" --output text)"
+echo "Plan: $NAME in $ZONE, $BLUEPRINT, bundle $BUNDLE ($RAM GB) at \$$PRICE a month, plus a free static IP while attached."
+[ "${1:-}" = "--yes" ] || { echo "Nothing created. Run again with --yes to create it."; exit 0; }
+
+if [ ! -f "$KEY" ]; then
+  aws lightsail create-key-pair --key-pair-name "$NAME-key" --query privateKeyBase64 --output text > "$KEY"
+  chmod 600 "$KEY"
+fi
+if ! aws lightsail get-instance --instance-name "$NAME" >/dev/null 2>&1; then
+  aws lightsail create-instances --instance-names "$NAME" --availability-zone "$ZONE" \
+    --blueprint-id "$BLUEPRINT" --bundle-id "$BUNDLE" --key-pair-name "$NAME-key" >/dev/null
+fi
+until [ "$(aws lightsail get-instance-state --instance-name "$NAME" --query state.name --output text)" = running ]; do sleep 5; done
+aws lightsail get-static-ip --static-ip-name "$NAME-ip" >/dev/null 2>&1 || aws lightsail allocate-static-ip --static-ip-name "$NAME-ip" >/dev/null
+aws lightsail attach-static-ip --static-ip-name "$NAME-ip" --instance-name "$NAME" >/dev/null 2>&1 || true
+aws lightsail put-instance-public-ports --instance-name "$NAME" --port-infos \
+  fromPort=22,toPort=22,protocol=tcp fromPort=80,toPort=80,protocol=tcp fromPort=443,toPort=443,protocol=tcp >/dev/null
+IP="$(aws lightsail get-static-ip --static-ip-name "$NAME-ip" --query staticIp.ipAddress --output text)"
+echo "Server $IP: waiting for SSH…"
+until ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "ubuntu@$IP" true 2>/dev/null; do sleep 5; done
+ssh -i "$KEY" "ubuntu@$IP" "git clone -q https://github.com/mithunscodes/GlowUp.git 2>/dev/null || true; bash GlowUp/deploy/setup-server.sh $IP"
+echo "Next: copy the keys:  scp -i $KEY <your .env> ubuntu@$IP:glowup.env  then  ssh -i $KEY ubuntu@$IP 'cd GlowUp && pm2 restart glowup --update-env'"
