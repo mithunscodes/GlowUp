@@ -284,15 +284,17 @@ function renderDraft(job, body) {
 
   document.getElementById('delegate')?.addEventListener('click', (e) => approve(job, form, 'delegated', e.currentTarget));
   document.getElementById('direct')?.addEventListener('click', (e) => approve(job, form, 'direct', e.currentTarget));
-  document.getElementById('revoke')?.addEventListener('click', async (e) => {
-    e.preventDefault();
-    try {
-      const from = await connect();
-      const { tx } = await api.revoke(job.name);
-      const hash = await sendSepolia(from, tx);
-      document.getElementById('approve-out').innerHTML = `<p>Permission revoked. <a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/${esc(hash)}">See the transaction</a></p>`;
-    } catch (err) { showError('#approve-out', err); }
-  });
+  document.getElementById('revoke')?.addEventListener('click', (e) => { e.preventDefault(); revoke(job.name, '#approve-out'); });
+}
+
+// Take back Glow-Up's setter roles on the owner's resolver. The owner sends it from their wallet.
+async function revoke(name, out) {
+  try {
+    const from = await connect();
+    const { tx } = await api.revoke(name);
+    const hash = await sendSepolia(from, tx);
+    document.querySelector(out).innerHTML = `<p>Permission revoked. <a target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/${esc(hash)}">See the transaction</a></p>`;
+  } catch (err) { showError(out, err); }
 }
 
 async function approve(job, form, mode, button) {
@@ -332,7 +334,9 @@ function renderReceipt(job, body) {
         ${links.hcs ? `<li><a target="_blank" rel="noopener" href="${esc(links.hcs)}">Job receipt on the Hedera ledger (HCS)</a></li>` : ''}
         ${links.ens ? `<li><a target="_blank" rel="noopener" href="${esc(links.ens)}">See it in the ENS app</a></li>` : ''}
       </ul>
+      ${job.status === 'done' && links.write ? `<p class="fine">Glow-Up keeps permission to update these profile records until you take it back. <button type="button" id="revoke-done" class="secondary">Revoke Glow-Up's permission</button></p><div id="revoke-out"></div>` : ''}
     </div>`;
+  document.getElementById('revoke-done')?.addEventListener('click', () => revoke(job.name, '#revoke-out'));
   if (job.status === 'writing') setTimeout(() => jobPage(job.id), 4000);
 }
 
