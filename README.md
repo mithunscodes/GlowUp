@@ -28,7 +28,7 @@ A line is kept only if a quote from its source appears **word for word** in that
    - signs the write themselves.
 6. **Receipt**: each job is posted to a public **Hedera Consensus Service** topic as soon as its draft is ready (payer, sources, revenue and costs), and again once it is written. The ledger page counts each job once, and lists outside customers and team tests separately.
 
-Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` answers HTTP 402 with the price, then takes an x402 HBAR payment. Glow-Up acts as its own facilitator on Hedera. Its A2A card is at `/.well-known/agent-card.json`. Other teams' agents can follow [docs/for-other-teams.md](docs/for-other-teams.md).
+Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` answers HTTP 402 with the price, then takes an x402 HBAR payment. Glow-Up acts as its own facilitator on Hedera. Its A2A card is at `/.well-known/agent-card.json`. Other teams' agents can follow [docs/for-other-teams.md](docs/for-other-teams.md). Agents choosing whom to hire can read any Glow-Up profile as JSON, each line with its label, for free: `GET /api/profiles/{name}`.
 
 ### Screens
 

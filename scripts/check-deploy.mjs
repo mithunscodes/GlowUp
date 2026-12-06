@@ -60,6 +60,13 @@ await check('free check on haikusmith.eth', async () => {
   return `writePath ${info.writePath}, ${Object.keys(info.records ?? {}).length} records`;
 });
 
+await check('profile as data (haikusmith.eth)', async () => {
+  const r = await get('/api/profiles/haikusmith.eth');
+  must(r.ok, `HTTP ${r.status}`);
+  const p = await r.json();
+  return `${p.profile.lines.length} lines, ${p.profile.verified} verified`;
+});
+
 await check('ledger', async () => {
   const r = await get('/api/ledger');
   must(r.ok, `HTTP ${r.status}`);
