@@ -121,6 +121,14 @@ http.createServer(async (req, res) => {
       return send(res, 200, body.mode === 'direct' ? { tx: { to: '0xd6EB7Af9Db27F1B8203FAC4b2f1b334C01c972DD', data: '0xac9650d8', chainId: 11155111 } } : { txHash: '0xabc' });
     }
     if (p[1] === 'jobs' && p.length === 3) return send(res, 200, job);
+    if (p[1] === 'profiles' && p.length === 2 && req.method === 'GET') {
+      const all = [
+        { name: 'haikusmith.eth', description: 'Writes a haiku about any topic you send it.', class: 'agent', verified: 1, lines: 3, price: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', updated: '2026-12-06', profile: '/api/profiles/haikusmith.eth' },
+        { name: 'fxquoter.eth', description: 'Quotes foreign exchange rates on request.', class: 'agent', verified: 0, lines: 2, price: null, updated: '2026-12-06', profile: '/api/profiles/fxquoter.eth' },
+      ];
+      const words = (url.searchParams.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      return send(res, 200, { profiles: all.filter((x) => words.every((w) => `${x.name} ${x.description}`.toLowerCase().includes(w))) });
+    }
     if (p[1] === 'profiles' && p.length === 3 && req.method === 'GET') {
       const name = decodeURIComponent(p[2]);
       if (name.startsWith('bare') || name.startsWith('thin')) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
