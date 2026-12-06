@@ -1,6 +1,9 @@
 // Fetch pages that an ENS record points to, without letting a record aim Glow-Up
 // at its own server's private network, and without hanging or downloading huge files.
 import { lookup } from 'node:dns/promises';
+import { lookup as dnsLookup } from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 
 // Anything that isn't plainly public internet is refused: private, loopback, link-local,
@@ -63,12 +66,48 @@ async function checkUrl(url, resolve, allowHosts = []) {
   return u;
 }
 
+// A fetch whose connection uses only addresses that passed the private-address check.
+// Checking a name and then letting fetch resolve it again would let a DNS answer
+// change in between (DNS rebinding); here the checked answer is the one connected to.
+export function makePinnedFetch({ resolve = (host) => lookup(host, { all: true }), allowHosts = [], maxBytes = 300_000 } = {}) {
+  return (url, init = {}) => new Promise((done, fail) => {
+    const u = new URL(url);
+    const lookupChecked = (hostname, opts, cb) => {
+      if (allowHosts.includes(hostname)) return dnsLookup(hostname, opts, cb);
+      resolve(hostname).then((found) => {
+        const list = found.map((a) => ({ address: a.address, family: a.family ?? (net.isIPv6(a.address) ? 6 : 4) }));
+        if (!list.length || list.some((a) => isPrivateAddress(a.address))) return cb(new Error('private address'));
+        return opts?.all ? cb(null, list) : cb(null, list[0].address, list[0].family);
+      }, cb);
+    };
+    const headers = init.headers instanceof Headers ? Object.fromEntries(init.headers) : init.headers;
+    const req = (u.protocol === 'https:' ? https : http).request(u, { method: init.method ?? 'GET', headers, lookup: lookupChecked, signal: init.signal }, (res) => {
+      const chunks = [];
+      let size = 0;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        const out = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) for (const x of [].concat(v)) out.append(k, String(x));
+        const empty = [101, 204, 205, 304].includes(res.statusCode) || init.method === 'HEAD';
+        done(new Response(empty ? null : Buffer.concat(chunks).subarray(0, maxBytes), { status: res.statusCode, headers: out }));
+      };
+      res.on('data', (c) => { size += c.length; if (size <= maxBytes) chunks.push(c); else { chunks.push(c); res.destroy(); finish(); } });
+      res.on('end', finish);
+      res.on('error', (e) => (finished ? null : fail(e)));
+    });
+    req.on('error', fail);
+    req.end(init.body ?? undefined);
+  });
+}
+
 export function makeSafeFetch({
-  fetchImpl = globalThis.fetch,
   resolve = (host) => lookup(host, { all: true }),
   timeoutMs = 8000,
   maxBytes = 300_000,
   allowHosts = [], // e.g. ['localhost'] for a local run; never set in production
+  fetchImpl = makePinnedFetch({ resolve, allowHosts, maxBytes }),
 } = {}) {
   return async function safeFetch(url, init = {}) {
     let current = url;

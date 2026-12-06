@@ -195,3 +195,27 @@ test('IPv6 and special ranges that hide private addresses are refused', async ()
   await assert.rejects(safeFetch('http://[::ffff:127.0.0.1]:8787/'), /private/);
   await assert.rejects(safeFetch('http://[::ffff:a9fe:a9fe]/latest/meta-data'), /private/);
 });
+
+test('the connection uses the checked address, so a DNS answer cannot change in between', async () => {
+  const { makePinnedFetch } = await import('../safe-fetch.js');
+  const http = await import('node:http');
+  const server = http.createServer((req, res) => res.end(`hello ${req.method}`)).listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const port = server.address().port;
+  try {
+    // First answer public, second private: a rebinding name. The pinned fetch only ever sees the private one.
+    let calls = 0;
+    const rebind = makeSafeFetch({ resolve: async () => [{ address: calls++ === 0 ? '93.184.216.34' : '127.0.0.1' }] });
+    await assert.rejects(rebind(`http://rebind.example.com:${port}/`), /private/);
+    // Named for local development: allowed, and the body comes back.
+    const local = makePinnedFetch({ allowHosts: ['localhost'] });
+    const res = await local(`http://localhost:${port}/`, { method: 'POST', body: '{}' });
+    assert.equal(await res.text(), 'hello POST');
+    // Size cap holds on the real connection too.
+    const big = http.createServer((req, res) => res.end('x'.repeat(50_000))).listen(0, '127.0.0.1');
+    await new Promise((r) => big.once('listening', r));
+    const capped = await makePinnedFetch({ allowHosts: ['localhost'], maxBytes: 1000 })(`http://localhost:${big.address().port}/`);
+    assert.equal((await capped.text()).length, 1000);
+    big.close();
+  } finally { server.close(); }
+});
