@@ -38,7 +38,7 @@ Node.js 22 server with no framework, and a plain JavaScript site built with Vite
 - **Payments in.** A website payment is checked on the Hedera mirror node. Each open job asks a slightly different amount, so nobody can claim someone else's public payment. Agents pay over x402 v2, with Glow-Up acting as its own facilitator for the HBAR `exact` scheme on `hedera:testnet`.
 - **Payment out.** For the test call, Glow-Up pays the agent with `@x402/fetch`, capped at 0.5 HBAR, and a restarted job never pays twice.
 - **ENS.** Glow-Up reads and writes through ENSv2 `PermissionedResolver` on Sepolia: `grantSetterRoles` per key, then `multicall(setText…)`. Before offering to write, it checks the resolver with `VerifiableFactory.verifyContract`.
-- **Quality.** 177 unit and flow tests run with fakes and no network, and GitHub Actions CI runs them, a build, lint and a dependency audit on every push. Jobs survive restarts, a buyer whose payment check fails can check the same payment again instead of paying twice, and `/api/health` shows the commit the server runs.
+- **Quality.** 181 unit and flow tests run with fakes and no network, and GitHub Actions CI runs them, a build, lint and a dependency audit on every push. Jobs survive restarts, a buyer whose payment check fails can check the same payment again instead of paying twice, and `/api/health` shows the commit the server runs.
 
 ## Sponsor tech, and why it breaks without it
 
