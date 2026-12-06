@@ -2,9 +2,7 @@
 // before the real API is up. Same routes and shapes as web/API.md.
 // Run: node web/mock/server.js  (then: npx vite --config web/vite.config.js)
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { send, readBody, makeSiteServer } from '../../server/http.js';
 import { verifyDraft } from '../../interview/verify.js';
 import { buildRecords } from '../../interview/profile.js';
 import { approvalMessage } from '../../shared/approval.js';
@@ -28,34 +26,8 @@ const draft = {
   missing: ['refund policy', 'rate limits'],
 };
 
-function send(res, status, body) {
-  res.writeHead(status, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body));
-}
-async function readBody(req) {
-  let raw = '';
-  for await (const chunk of req) raw += chunk;
-  return raw ? JSON.parse(raw) : {};
-}
-
 // The built website (npm run build), served for every GET outside /api.
-const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webp': 'image/webp' };
-
-async function serveSite(pathname, res) {
-  let file = path.resolve(DIST, '.' + decodeURIComponent(pathname));
-  if (file !== DIST.slice(0, -1) && !file.startsWith(DIST)) return send(res, 400, { error: 'Bad path' });
-  let body;
-  try {
-    body = await readFile(file);
-  } catch {
-    file = path.join(DIST, 'index.html');
-    try { body = await readFile(file); } catch { return send(res, 404, { error: 'Site not built: run npm run build' }); }
-  }
-  const ext = path.extname(file);
-  res.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache' });
-  res.end(body);
-}
+const serveSite = makeSiteServer(new URL('../dist/', import.meta.url).pathname);
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -135,6 +107,6 @@ http.createServer(async (req, res) => {
     }
     send(res, 404, { error: 'Not found' });
   } catch (err) {
-    send(res, 500, { error: err.message });
+    send(res, err.status ?? 500, { error: err.message });
   }
 }).listen(PORT, () => console.log(`mock Glow-Up API on http://localhost:${PORT}`));
