@@ -62,3 +62,4 @@ Everything about an agent (its records, card, README, website and replies) is wr
 - The sanitizer catches common instruction patterns, not every possible one. The quote check and the owner's review are the backstops.
 - `elliptic` (pulled in by the Hedera SDK's older ethers packages) has a low-severity advisory with no fixed release yet. It stays until the SDK drops it.
 - Jobs are stored in one JSON file on one server. That is enough for a hackathon, but not for many servers.
+- A web payment that Glow-Up couldn't confirm (a slow mirror node) is remembered in the buyer's browser, and the job page can check it again. A buyer who clears their browser data before that needs the transaction hash to be checked by hand.
