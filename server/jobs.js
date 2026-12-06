@@ -5,7 +5,7 @@ import { HttpError } from './http.js';
 import { cleanName } from './names.js';
 import { modelCostUsd, parseRates } from './model-cost.js';
 import { formatEther } from 'viem';
-import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
+import { JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
 import { jobReceipt } from './hcs.js';
 import { hashscanTx, tinybarToHbar, hbarToTinybar } from './hedera.js';
