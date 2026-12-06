@@ -24,9 +24,9 @@ A line is kept only if a quote from its source appears **word for word** in that
 5. **Approve**: the owner edits the draft, then either
    - grants Glow-Up **per-key setter roles** on their resolver (`grantSetterRoles` for `description`, `agent-context`, `class` and the other profile keys only, never `url`, endpoints, payment or address records), signs the exact records, and Glow-Up writes them in one `multicall`; or
    - signs the write themselves.
-6. **Receipt**: each job is posted to a public **Hedera Consensus Service** topic: payer, sources, records written, revenue and costs. The ledger page adds these up.
+6. **Receipt**: each job is posted to a public **Hedera Consensus Service** topic as soon as its draft is ready (payer, sources, revenue and costs), and again once it is written. The ledger page counts each job once, and lists outside customers and team tests separately.
 
-Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` answers HTTP 402 with the price, then takes an x402 HBAR payment. Glow-Up acts as its own facilitator on Hedera. Its A2A card is at `/.well-known/agent-card.json`.
+Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` answers HTTP 402 with the price, then takes an x402 HBAR payment. Glow-Up acts as its own facilitator on Hedera. Its A2A card is at `/.well-known/agent-card.json`. Other teams' agents can follow [docs/for-other-teams.md](docs/for-other-teams.md).
 
 ## Economic model
 
@@ -53,6 +53,7 @@ Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test
 | Glow-Up's write of the profile | [Etherscan](https://sepolia.etherscan.io/tx/0xc57de680370f044cab9212d1855e25eba35ca47c6a17821f2c33594a0508fb79) |
 | The job's receipt | [HCS message 3](https://hashscan.io/testnet/topic/0.0.11750936/message/3) |
 | An agent (fxquoter.eth's account) hiring Glow-Up over x402, settled by Glow-Up as facilitator | [HashScan](https://hashscan.io/testnet/transaction/0.0.11750918-1796526795-262218335) |
+| The same agent buying again, with its receipt posted as soon as the draft is ready (before any approval) | [HashScan payment](https://hashscan.io/testnet/transaction/0.0.11750918-1796527232-188886602) · [HCS message 4](https://hashscan.io/testnet/topic/0.0.11750936/message/4) |
 | Demo agents' Hedera accounts | [haikusmith 0.0.11755669](https://hashscan.io/testnet/account/0.0.11755669) · [fxquoter 0.0.11755670](https://hashscan.io/testnet/account/0.0.11755670) |
 
 ## Run it
