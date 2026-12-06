@@ -99,6 +99,16 @@ Keys are never stored in this repo. Set them in the environment, or in a file na
 | `SEPOLIA_RPC_URL` | Sepolia RPC (a public one by default) |
 | `AGENT1_*`, `AGENT2_*` | Keys of the demo agents haikusmith.eth and fxquoter.eth |
 
+### Deploy (AWS Lightsail)
+
+```bash
+aws login --region ap-southeast-2
+bash deploy/lightsail.sh                                   # shows the plan and price, creates nothing
+GLOWUP_ENV=/path/to/.env bash deploy/lightsail.sh --yes    # creates the server, copies the keys, runs check-deploy
+```
+
+The server runs Node 22 under pm2 behind Caddy, which gets an HTTPS certificate for `<ip-with-dashes>.sslip.io`. The keys file lives only on the server, readable by its user alone.
+
 ### Scripts
 
 - `scripts/check-deploy.mjs <url>`: checks a running server from the outside (health, headers, agent card, 402 price, free check, profiles and the directory, ledger, demo agents), with no keys or payments.

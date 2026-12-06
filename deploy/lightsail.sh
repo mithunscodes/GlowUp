@@ -3,14 +3,17 @@
 #   bash deploy/lightsail.sh            # shows the plan and the monthly price, creates nothing
 #   bash deploy/lightsail.sh --yes      # creates it
 #   GLOWUP_ENV=~/path/.env bash deploy/lightsail.sh --yes   # also copies the keys up (never into git)
-# Region defaults to the AWS CLI's own (set AWS_REGION to change it).
+# Region: AWS_REGION if set, else ap-southeast-2 (Sydney), the region our AWS
+# project allows. The CLI's own configured region is ignored on purpose.
 set -euo pipefail
 NAME="${GLOWUP_INSTANCE:-glowup}"
-REGION="${AWS_REGION:-$(aws configure get region)}"
-KEY="$HOME/.ssh/glowup-lightsail.pem"
+REGION="${AWS_REGION:-ap-southeast-2}"
+# Lightsail key pairs belong to one region, so the saved key is per region too.
+KEY="$HOME/.ssh/glowup-lightsail-$REGION.pem"
 aws() { command aws --region "$REGION" "$@"; }
 
-aws sts get-caller-identity --query Arn --output text >/dev/null
+aws sts get-caller-identity --query Arn --output text >/dev/null || {
+  echo "The AWS CLI is not signed in. Run:  aws login --region $REGION   (then run this again)"; exit 1; }
 ZONE="$(aws lightsail get-regions --include-availability-zones --query "regions[?name=='$REGION'].availabilityZones[0].zoneName" --output text)"
 # Smallest Linux plan with at least 1 GB of memory (the build needs it).
 read -r BUNDLE PRICE RAM <<<"$(aws lightsail get-bundles --query "bundles[?isActive && contains(supportedPlatforms, 'LINUX_UNIX') && ramSizeInGb >= \`1\`] | sort_by(@, &price)[0].[bundleId, price, ramSizeInGb]" --output text)"
@@ -19,6 +22,12 @@ echo "Plan: $NAME in $ZONE, $BLUEPRINT, bundle $BUNDLE ($RAM GB) at \$$PRICE a m
 [ "${1:-}" = "--yes" ] || { echo "Nothing created. Run again with --yes to create it."; exit 0; }
 
 if [ ! -f "$KEY" ]; then
+  if aws lightsail get-key-pair --key-pair-name "$NAME-key" >/dev/null 2>&1; then
+    echo "Lightsail already has a key pair $NAME-key in $REGION, but $KEY is missing on this Mac."
+    echo "Delete it in the Lightsail console (or set GLOWUP_INSTANCE to a new name) and run this again."
+    exit 1
+  fi
+  mkdir -p "$HOME/.ssh"
   aws lightsail create-key-pair --key-pair-name "$NAME-key" --query privateKeyBase64 --output text > "$KEY"
   chmod 600 "$KEY"
 fi
