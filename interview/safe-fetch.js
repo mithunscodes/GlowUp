@@ -3,13 +3,31 @@
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 
+// Anything that isn't plainly public internet is refused: private, loopback, link-local,
+// shared, reserved, multicast and documentation ranges, and IPv6 forms that embed them.
 const PRIVATE_V4 = [
-  ['10.0.0.0', 8], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
-  ['192.168.0.0', 16], ['100.64.0.0', 10], ['0.0.0.0', 8], ['224.0.0.0', 4],
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
+  ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
 ];
 
 function v4ToInt(ip) {
   return ip.split('.').reduce((n, part) => (n << 8) + Number(part), 0) >>> 0;
+}
+
+// '::ffff:7f00:1' -> 8 numbers. Handles '::' and a dotted IPv4 tail.
+export function v6Words(ip) {
+  let text = ip.toLowerCase().replace(/%.*$/, '');
+  const dotted = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) {
+    const n = v4ToInt(dotted[1]);
+    text = text.slice(0, -dotted[1].length) + `${(n >>> 16).toString(16)}:${(n & 0xffff).toString(16)}`;
+  }
+  const [head, tail] = text.split('::');
+  const a = head ? head.split(':') : [];
+  const b = tail ? tail.split(':') : [];
+  const words = text.includes('::') ? [...a, ...Array(8 - a.length - b.length).fill('0'), ...b] : a;
+  return words.map((w) => parseInt(w, 16));
 }
 
 export function isPrivateAddress(ip) {
@@ -18,11 +36,16 @@ export function isPrivateAddress(ip) {
     return PRIVATE_V4.some(([base, bits]) => (n >>> (32 - bits)) === (v4ToInt(base) >>> (32 - bits)));
   }
   if (net.isIPv6(ip)) {
-    const low = ip.toLowerCase();
-    if (low === '::1' || low === '::') return true;
-    if (low.startsWith('fc') || low.startsWith('fd') || low.startsWith('fe80')) return true;
-    const mapped = low.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    return mapped ? isPrivateAddress(mapped[1]) : false;
+    const w = v6Words(ip);
+    const v4 = () => `${w[6] >>> 8}.${w[6] & 255}.${w[7] >>> 8}.${w[7] & 255}`;
+    const zero = (from, to) => w.slice(from, to).every((x) => x === 0);
+    // IPv4-mapped (::ffff:a.b.c.d), IPv4-translated (::ffff:0:a.b.c.d), NAT64 (64:ff9b::a.b.c.d)
+    if ((zero(0, 5) && w[5] === 0xffff) || (zero(0, 4) && w[4] === 0xffff && w[5] === 0) || (w[0] === 0x64 && w[1] === 0xff9b && zero(2, 6))) return isPrivateAddress(v4());
+    if (zero(0, 6)) return true; // ::, ::1, and the old IPv4-compatible form
+    if ((w[0] & 0xe000) !== 0x2000) return true; // only global unicast (2000::/3) is public
+    if (w[0] === 0x2001 && w[1] === 0x0db8) return true; // documentation
+    if (w[0] === 0x2002) return isPrivateAddress(`${w[1] >>> 8}.${w[1] & 255}.${w[2] >>> 8}.${w[2] & 255}`); // 6to4
+    return false;
   }
   return true;
 }

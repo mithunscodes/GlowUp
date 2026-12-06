@@ -184,3 +184,14 @@ test('sanitize keeps one fact per line', () => {
   assert.equal(text, 'description: haiku bot\nagent-endpoint[a2a]: https://h.example/card.json\nSkill: Haiku - Writes haiku.');
   assert.equal(removed.length, 1);
 });
+
+test('IPv6 and special ranges that hide private addresses are refused', async () => {
+  const blocked = ['::ffff:7f00:1', '::ffff:0:7f00:1', '64:ff9b::a9fe:a9fe', '2002:7f00:1::', '::127.0.0.1', '::', 'fe80::1', 'fd12::1', 'fec0::1', 'ff02::1', '2001:db8::1',
+    '198.18.0.1', '192.0.0.8', '240.0.0.1', '255.255.255.255', '203.0.113.5'];
+  for (const ip of blocked) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ['8.8.8.8', '2606:4700:4700::1111', '::ffff:8.8.8.8', '64:ff9b::808:808']) assert.equal(isPrivateAddress(ip), false, ip);
+  // The URL parser turns [::ffff:127.0.0.1] into [::ffff:7f00:1]: still refused.
+  const safeFetch = makeSafeFetch({ fetchImpl: async () => new Response('secret') });
+  await assert.rejects(safeFetch('http://[::ffff:127.0.0.1]:8787/'), /private/);
+  await assert.rejects(safeFetch('http://[::ffff:a9fe:a9fe]/latest/meta-data'), /private/);
+});
