@@ -44,7 +44,9 @@ await check('agent card', async () => {
 });
 
 await check('x402 price (402)', async () => {
-  const r = await get('/api/x402/glowup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'haikusmith.eth' }) });
+  // Answers go with it, so the price shows however much the name has on record.
+  const body = { name: 'haikusmith.eth', answers: { what: 'Writes haiku.', who: 'Anyone', hire: 'Over x402' } };
+  const r = await get('/api/x402/glowup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   must(r.status === 402, `HTTP ${r.status}`);
   const req = JSON.parse(Buffer.from(r.headers.get('payment-required') ?? '', 'base64').toString());
   const offer = req.accepts?.[0];
