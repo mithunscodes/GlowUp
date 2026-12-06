@@ -6,7 +6,13 @@ const HEADINGS = {
 };
 
 function yamlValue(text) {
-  return JSON.stringify(String(text)); // JSON strings are valid YAML scalars
+  return JSON.stringify(oneLine(text)); // JSON strings are valid YAML scalars
+}
+
+// Every line stays one line: a newline in a source or an owner edit can't start a
+// new heading, list item or front-matter block in agent-context.
+export function oneLine(text) {
+  return String(text ?? '').replace(/\s+/g, ' ').trim();
 }
 
 export function buildAgentContext({ name, verified, updated, jobRef }) {
@@ -22,12 +28,12 @@ export function buildAgentContext({ name, verified, updated, jobRef }) {
     '---',
   ].filter(Boolean);
   const body = [];
-  if (verified.description) body.push(verified.description.text, '');
+  if (verified.description) body.push(oneLine(verified.description.text), '');
   for (const [section, heading] of Object.entries(HEADINGS)) {
     const lines = verified.lines.filter((l) => l.section === section);
     if (!lines.length) continue;
     body.push(`## ${heading}`);
-    for (const l of lines) body.push(`- ${l.text} (${l.label})`);
+    for (const l of lines) body.push(`- ${oneLine(l.text)} (${l.label})`);
     body.push('');
   }
   return `${header.join('\n')}\n\n${body.join('\n').trim()}\n`;
@@ -35,7 +41,7 @@ export function buildAgentContext({ name, verified, updated, jobRef }) {
 
 export function buildRecords({ name, verified, avatar, header, jobRef, now = new Date() }) {
   const records = { class: 'Agent' };
-  if (verified.description) records.description = verified.description.text;
+  if (verified.description) records.description = oneLine(verified.description.text);
   records['agent-context'] = buildAgentContext({ name, verified, updated: now.toISOString().slice(0, 10), jobRef });
   if (avatar) records.avatar = avatar;
   if (header) records.header = header;
