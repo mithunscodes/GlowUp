@@ -2,13 +2,13 @@
 // agent, let the owner approve, write to ENS, post the receipt to HCS.
 // Every outside system is passed in, so the whole flow runs in tests without a chain.
 import { HttpError } from './http.js';
+import { cleanName } from './names.js';
 import { formatEther } from 'viem';
 import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
 import { jobReceipt } from './hcs.js';
 import { hashscanTx, tinybarToHbar } from './hedera.js';
 
-const NAME_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/i;
 
 export function publicJob(job) {
   if (!job) return null;
@@ -27,8 +27,8 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
   }
 
   function openJob({ name, answers } = {}) {
-    const clean = String(name ?? '').trim().toLowerCase();
-    if (!NAME_RE.test(clean)) throw new HttpError(400, 'Give an ENS name ending in .eth');
+    const clean = cleanName(name);
+    if (!clean) throw new HttpError(400, 'Give an ENS name ending in .eth');
     if (!settings.glowupAddress) throw new HttpError(503, 'Glow-Up is not set up to take payments yet');
     const job = store.create({
       name: clean,
@@ -68,8 +68,8 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
 
   // An agent paid over x402: the payment is already settled, so start at once.
   function openPaidJob({ name, answers, payment }) {
-    const clean = String(name ?? '').trim().toLowerCase();
-    if (!NAME_RE.test(clean)) throw new HttpError(400, 'Give an ENS name ending in .eth');
+    const clean = cleanName(name);
+    if (!clean) throw new HttpError(400, 'Give an ENS name ending in .eth');
     const job = store.create({
       name: clean, status: 'paid', via: 'x402', priceHbar: settings.priceHbar,
       answers: answers && typeof answers === 'object' ? pickAnswers(answers) : undefined,

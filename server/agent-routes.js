@@ -1,4 +1,5 @@
 // Routes for other agents: Glow-Up's paid x402 endpoint and its agent card.
+import { cleanName } from './names.js';
 import { readBody, send } from './http.js';
 
 export function makeX402Route({ seller }) {
@@ -19,8 +20,8 @@ export function makeX402Route({ seller }) {
 export function makePrepare({ freeCheck, publicUrl }) {
   return async function prepare(body) {
     if (body.probe) return { ok: true };
-    const name = String(body.name ?? '').trim().toLowerCase();
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name)) return { ok: false, status: 400, error: 'Send JSON: { "name": "youragent.eth", "answers"?: { "what", "who", "hire" } }' };
+    const name = cleanName(body.name);
+    if (!name) return { ok: false, status: 400, error: 'Send JSON: { "name": "youragent.eth", "answers"?: { "what", "who", "hire" } }' };
     const hasAnswers = body.answers && ['what', 'who', 'hire'].some((k) => String(body.answers[k] ?? '').trim());
     const check = await freeCheck(name);
     if (check.needsAnswers && !hasAnswers) {

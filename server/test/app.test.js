@@ -74,6 +74,9 @@ test('site, CORS preflight, health and unknown API paths', async () => {
     assert.equal(pre.headers.get('access-control-allow-origin'), 'https://glowup.example');
     assert.deepEqual(await (await fetch(`${s.base}/api/health`)).json(), { ok: true });
     assert.equal((await fetch(`${s.base}/api/nothing`)).status, 404);
+    assert.equal((await fetch(`${s.base}/api/names/%E0%A4%A`)).status, 400);
+    assert.equal((await fetch(`${s.base}/api/names/${'a'.repeat(300)}.eth`)).status, 400);
+    assert.equal((await fetch(`${s.base}/api/names/not-a-name/grant?keys=description`)).status, 400);
   } finally { s.close(); }
 });
 

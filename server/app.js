@@ -4,11 +4,17 @@ import { send, readBody, cors, HttpError } from './http.js';
 import { FINISHED } from './events.js';
 import { grantTx, revokeTx } from './ens-tx.js';
 import { clientKey } from './ratelimit.js';
+import { cleanName } from './names.js';
 
 export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
   async function route(req, res, url) {
-    const p = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    let p;
+    try {
+      p = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    } catch {
+      throw new HttpError(400, 'Bad path');
+    }
     const method = req.method;
 
     for (const r of extraRoutes) {
@@ -24,13 +30,15 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
 
     // Free check
     if (p[1] === 'names' && p.length === 3 && method === 'GET') {
-      const name = p[2].trim().toLowerCase();
-      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name)) throw new HttpError(400, 'Give an ENS name ending in .eth');
+      const name = cleanName(p[2]);
+      if (!name) throw new HttpError(400, 'Give an ENS name ending in .eth');
       const [info, records, check] = await Promise.all([free.inspect(name), free.readRecords(name), free.freeCheck(name)]);
       return send(res, 200, { ...info, records, priceHbar: settings.priceHbar, freeCheck: check });
     }
     if (p[1] === 'names' && p.length === 4 && (p[3] === 'grant' || p[3] === 'revoke') && method === 'GET') {
-      const info = await inspect(p[2]);
+      const name = cleanName(p[2]);
+      if (!name) throw new HttpError(400, 'Give an ENS name ending in .eth');
+      const info = await inspect(name);
       if (!info.resolver || !info.genuine) throw new HttpError(409, 'This name has no resolver that supports permissions');
       if (p[3] === 'grant') {
         const keys = (url.searchParams.get('keys') ?? '').split(',');
