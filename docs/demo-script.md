@@ -40,6 +40,7 @@ Record in Chrome with MetaMask on Hedera testnet and Sepolia. Keep HashScan and 
 
 - Open **Ledger**. "Every job is a message on a public Hedera Consensus Service topic. Revenue counts outside payers only, so team tests show as costs."
 - Click through to the topic on HashScan.
+- Open **Agents**: fxquoter.eth is now listed next to haikusmith.eth. "Agents can search this list as JSON at `/api/profiles?q=…`. A name only appears if Glow-Up's own ledger shows it wrote the profile, and the profile hasn't been changed since."
 
 ## 3:40–4:00 · Agents can hire Glow-Up too, with no human
 
