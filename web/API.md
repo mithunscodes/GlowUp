@@ -53,6 +53,15 @@ Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before
 `GET /api/ledger` → `{ revenueHbar, costsHbar, marginHbar, outsidePayers, topicLink,
   jobs: [{ at, name, payer, team: bool, revenueHbar, costsHbar, links: [{ label, href }] }] }`
 
+## For agents (no website)
+`POST /api/x402/glowup` body `{ name, answers? }`. Without a payment it answers **402** with the price in the `PAYMENT-REQUIRED` header (x402 v2, `exact` scheme, `hedera:testnet`, asset `0.0.0`, amount in tinybars). Send the signed payment in `PAYMENT-SIGNATURE` and it answers 200 `{ jobId, status, events, approve, note }`, with `PAYMENT-RESPONSE` carrying the settlement. A name with too little public information gets **422** with the three questions, before any money is asked for. `GET` on the same path returns the same 402, for tools that probe with GET.
+
+`GET /.well-known/agent-card.json`: Glow-Up's A2A card.
+
+`GET /demo/{haikusmith|fxquoter}/.well-known/agent-card.json` and `POST /demo/{…}/a2a`: the two demo agents, each paid over x402 to its own Hedera account.
+
+`GET /api/health` returns `{ ok: true }`.
+
 ## Run the site
 - `npm run mock` (fake API on :8787) and `npm run dev` (site on :5173, proxies /api).
-- `npm run build` → `web/dist` (static; Vercel: build command `npm run build`, output `web/dist`, set `VITE_API_BASE` to the server URL, and allow that origin with CORS on the server).
+- `npm run build` → `web/dist`. `npm start` serves it together with the API on one port. To host the site elsewhere, set `VITE_API_BASE` at build time and add that origin to `GLOWUP_ORIGINS` on the server.
