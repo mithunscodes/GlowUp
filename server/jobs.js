@@ -199,10 +199,24 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     }
   }
 
-  async function approve(id, { fields, mode, signature, signer, grantTx } = {}) {
+  // Jobs with an approval being handled right now: a second approval sent at the
+  // same moment must not pass the checks too and write (and pay gas) twice.
+  const approving = new Set();
+
+  async function approve(id, body = {}) {
     const job = mustGet(id);
     if (job.status === 'done') throw new HttpError(409, 'This profile was already written');
     if (job.status !== 'draft') throw new HttpError(409, 'There is no draft to approve yet');
+    if (approving.has(id)) throw new HttpError(409, 'This draft is already being approved');
+    approving.add(id);
+    try {
+      return await approveDraft(id, job, body);
+    } finally {
+      approving.delete(id);
+    }
+  }
+
+  async function approveDraft(id, job, { fields, mode, signature, signer, grantTx } = {}) {
     if (!['delegated', 'direct'].includes(mode)) throw new HttpError(400, 'Choose how to write: delegated or direct');
     const info = await inspect(job.name);
     if (!info.owner || !info.resolver) throw new HttpError(409, `${job.name} has no owner or resolver Glow-Up can write to`);

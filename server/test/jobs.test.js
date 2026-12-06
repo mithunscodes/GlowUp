@@ -374,3 +374,14 @@ test('latestReceipt finds the newest written job for a name', () => {
   assert.equal(jobs.latestReceipt('a.eth'), 'new');
   assert.equal(jobs.latestReceipt('b.eth'), null);
 });
+
+test('two approvals sent at the same moment write only once', async () => {
+  const { jobs, id, store } = approveSetup();
+  const body = { fields, mode: 'delegated', signature: '0x1', signer: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc' };
+  const results = await Promise.allSettled([jobs.approve(id, body), jobs.approve(id, body)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const failed = results.find((r) => r.status === 'rejected');
+  assert.equal(failed.reason.status, 409);
+  assert.match(failed.reason.message, /already being approved/);
+  assert.equal(store.get(id).status, 'done');
+});
