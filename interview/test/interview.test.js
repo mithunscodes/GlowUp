@@ -1,3 +1,4 @@
+import { avatarDataUri } from '../avatar.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sanitize } from '../sanitize.js';
@@ -141,7 +142,8 @@ test('full interview with fake chain, web and model', async () => {
     now: new Date('2026-12-06T00:00:00Z'),
   });
   assert.equal(out.status, 'draft');
-  assert.deepEqual(Object.keys(out.records).sort(), ['agent-context', 'class', 'description', 'glowup']);
+  assert.deepEqual(Object.keys(out.records).sort(), ['agent-context', 'avatar', 'class', 'description', 'glowup']);
+  assert.equal(out.records.avatar, avatarDataUri('haikusmith.eth'), 'no avatar yet, so it gets the generated ring');
   assert.match(out.records['agent-context'], /^---\nname: "haikusmith.eth"/);
   assert.match(out.records['agent-context'], /## Skills\n- Turns a topic into a 5-7-5 haiku. \(From the agent\)/);
   assert.equal(out.removedFromSources.length, 1, 'the injected sentence in the card was removed');
@@ -285,4 +287,22 @@ test("Glow-Up's own earlier profile is not used as evidence when it interviews a
   // Someone else's agent-context (not by Glow-Up) is still the agent's own words.
   const theirs = await gatherSources({ name: 'h.eth', readRecords: async () => ({ 'agent-context': 'I translate legal documents.' }), safeFetch: async () => { throw new Error('offline'); } });
   assert.match(theirs.sources.find((s) => s.kind === 'records').text, /translate legal documents/);
+});
+
+test('an owner\'s own avatar is never replaced, and unreadable records add none', async () => {
+  const draft = {
+    description: { text: 'Writes a haiku about any topic you send it.', evidence: [{ source: 'S2', quote: 'Writes a haiku about any topic you send it.' }] },
+    lines: [{ section: 'skills', text: 'Turns a topic into a 5-7-5 haiku.', evidence: [{ source: 'S2', quote: 'Turns a topic into a 5-7-5 haiku.' }] }],
+    missing: [],
+  };
+  const run = (readRecords) => runInterview({ name: 'haikusmith.eth', readRecords, safeFetch: fakeFetch(routes), client: fakeClient(draft), now: new Date('2026-12-06T00:00:00Z') });
+  const own = await run(async () => ({ ...records, avatar: 'https://example.com/me.png' }));
+  assert.equal(own.status, 'draft');
+  assert.equal(own.records.avatar, undefined);
+  const down = await runInterview({
+    name: 'haikusmith.eth', readRecords: async () => { throw new Error('RPC down'); }, safeFetch: fakeFetch(routes), client: fakeClient(draft),
+    ownerAnswers: { what: 'Writes a haiku about any topic you send it.', who: 'Poets.', hire: 'Over x402.' }, now: new Date('2026-12-06T00:00:00Z'),
+  });
+  assert.equal(down.status, 'draft', 'owner answers are enough to draft');
+  assert.equal(down.records.avatar, undefined, 'could not tell whether it has one, so none is added');
 });

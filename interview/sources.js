@@ -123,7 +123,8 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
     }
   }
 
-  const records = (await readRecords(name, READ_KEYS).catch((e) => { notes.push(`could not read records: ${e.message}`); return {}; })) ?? {};
+  let recordsRead = true;
+  const records = (await readRecords(name, READ_KEYS).catch((e) => { recordsRead = false; notes.push(`could not read records: ${e.message}`); return {}; })) ?? {};
   // Glow-Up's own earlier profile is not evidence about the agent: quoting it
   // would only repeat Glow-Up. Leave it out, and its job reference too.
   // The same goes for a description that is still the one Glow-Up wrote.
@@ -192,7 +193,7 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
   }
 
   const removed = sources.flatMap((s) => s.removed.map((r) => ({ source: s.id, text: r })));
-  return { sources, records, notes, removed, payment };
+  return { sources, records, recordsRead, notes, removed, payment };
 }
 
 // Thin means the draft would be mostly guesswork: ask the owner the three questions first.

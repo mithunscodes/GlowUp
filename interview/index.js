@@ -1,5 +1,6 @@
 // Glow-Up interview: gather sources, draft, check every line, build the records.
 // Chain reads and payments are passed in, so this runs the same in tests and in production.
+import { avatarDataUri } from './avatar.js';
 import { gatherSources, isThin } from './sources.js';
 import { draftProfile } from './draft.js';
 import { verifyDraft, applyOwnerEdits } from './verify.js';
@@ -43,7 +44,10 @@ export async function runInterview({
   }
   const { draft, usage, model: usedModel } = await draftProfile({ name, sources: gathered.sources, client, model });
   const verified = verifyDraft(draft, gathered.sources);
-  const records = buildRecords({ name, verified, avatar, header, jobRef, now });
+  // An agent with no picture gets a generated ring; an owner's own avatar is never replaced,
+  // and if the records couldn't be read we can't tell, so we add none.
+  const picture = avatar ?? (gathered.recordsRead && !gathered.records?.avatar ? avatarDataUri(name) : undefined);
+  const records = buildRecords({ name, verified, avatar: picture, header, jobRef, now });
   return {
     status: 'draft',
     name,
