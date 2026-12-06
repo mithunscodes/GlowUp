@@ -39,6 +39,10 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 |---|---|---|---|
 | ![Free check of haikusmith.eth, showing the profile Glow-Up wrote on Sepolia](docs/img/check.png) | ![Review of an agent-paid draft for bareagent.eth, with approve buttons](docs/img/review.png) | ![haikusmith.eth's public profile, with a Verified line](docs/img/profile.png) | ![Ledger with outside customers and team tests listed apart](docs/img/ledger.png) |
 
+| Agents directory (also `GET /api/profiles`) |
+|---|
+| ![Agents page listing every live Glow-Up profile](docs/img/agents.png) |
+
 ## Economic model
 
 | Per job | HBAR |

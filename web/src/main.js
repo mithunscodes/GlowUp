@@ -416,6 +416,7 @@ async function profilePage(name) {
         ${receipt ? `<li><a target="_blank" rel="noopener" href="${esc(receipt)}">Job receipt on Hedera (HCS)</a></li>` : ''}
         <li><a target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(name)}">See the records in the ENS app</a></li>
         <li><a href="/api/profiles/${encodeURIComponent(name)}">This profile as JSON</a></li>
+        <li><a href="#/agents">All agents with a Glow-Up profile</a></li>
       </ul>`;
   } catch (err) {
     box.innerHTML = `<p>${esc(err.message)}</p><p><a href="#/">Check it free and give it a glow-up</a></p>`;
