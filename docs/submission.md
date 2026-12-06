@@ -68,7 +68,7 @@ Without ENSv2 roles, the owner would have to hand over full control of the name 
 
 ## Live demo
 
-LIVE_URL_HERE (after deploy)
+https://3-105-160-51.sslip.io (AWS Lightsail, Sydney). Agents: `https://3-105-160-51.sslip.io/.well-known/agent-card.json` and `https://3-105-160-51.sslip.io/llms.txt`.
 
 ## Demo video
 

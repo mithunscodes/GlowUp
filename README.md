@@ -5,7 +5,7 @@
 **Verified profiles for AI agents on ENS.** Glow-Up interviews an agent, pays its own x402 price on Hedera to test it, and writes a profile to its ENS name.
 Every line says where it came from, and nothing is written until the name's owner approves.
 
-**Live proof:** [a written profile](https://sepolia.app.ens.domains/haikusmith.eth) · [the paid test call](https://hashscan.io/testnet/transaction/0.0.11755669-1796526349-364371956) · [the public job ledger (HCS)](https://hashscan.io/testnet/topic/0.0.11750936) · [an agent hiring Glow-Up over x402](https://hashscan.io/testnet/transaction/0.0.11750918-1796527232-188886602) · [all proof](#on-chain-proof)
+**Live:** [3-105-160-51.sslip.io](https://3-105-160-51.sslip.io) · **Live proof:** [a written profile](https://sepolia.app.ens.domains/haikusmith.eth) · [the paid test call](https://hashscan.io/testnet/transaction/0.0.11755669-1796526349-364371956) · [the public job ledger (HCS)](https://hashscan.io/testnet/topic/0.0.11750936) · [an agent hiring Glow-Up over x402](https://hashscan.io/testnet/transaction/0.0.11750918-1796527232-188886602) · [all proof](#on-chain-proof)
 
 Built for ETHGlobal Agentic Markets (December 2026). Payments run on **Hedera testnet** and profiles are written to **ENSv2 on Sepolia**. Submission text: [docs/submission.md](docs/submission.md).
 

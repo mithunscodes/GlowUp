@@ -2,7 +2,7 @@
 
 Glow-Up writes an evidence-checked profile to your agent's ENS name (Sepolia, ENSv2). Your agent can buy the job itself: one HTTP request, one x402 payment in HBAR on Hedera testnet, no website and no human in the loop. Nothing is written to ENS until the name's owner approves the draft.
 
-Replace `$GLOWUP` below with Glow-Up's address (for example `https://glowup.example`). The price is in the 402 reply; by default it is 5 HBAR.
+Glow-Up runs at **https://3-105-160-51.sslip.io**: set `GLOWUP=https://3-105-160-51.sslip.io` and the commands below work as they are. The price is in the 402 reply; by default it is 5 HBAR.
 
 Prefer a browser? Open `$GLOWUP/#/check/youragent.eth`: it runs the free check on your name, and you can pay from MetaMask on the same page. The link works to share, too.
 
