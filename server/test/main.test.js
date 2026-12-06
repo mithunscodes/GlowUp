@@ -6,10 +6,10 @@ import path from 'node:path';
 import { buildServer } from '../main.js';
 
 // Boots the real wiring with no keys and no network: the free-check-only mode.
-async function boot() {
+async function boot(extra = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'glowup-main-'));
   const mirror = async () => { throw new Error('no network in tests'); };
-  const built = await buildServer({ GLOWUP_DATA_DIR: dataDir, GLOWUP_DEMO_AGENTS: 'off', PORT: '0' }, { mirror });
+  const built = await buildServer({ GLOWUP_DATA_DIR: dataDir, GLOWUP_DEMO_AGENTS: 'off', PORT: '0', ...extra }, { mirror });
   await new Promise((r) => built.server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${built.server.address().port}`;
   return { ...built, base, stop: () => new Promise((r) => { built.close(); built.server.close(r); }) };
@@ -30,6 +30,15 @@ test('boots without keys and reports free-check-only mode', async () => {
     assert.ok(s.server.keepAliveTimeout > 60_000, 'longer than Caddy keeps idle connections');
     assert.ok(s.server.requestTimeout > 0 && s.server.requestTimeout >= s.server.headersTimeout);
     assert.match(h.version, /^\d+\.\d+\.\d+/);
+    // In a git checkout the running commit is reported, for check-deploy to compare.
+    assert.ok(h.commit === null || /^[0-9a-f]{7,}$/.test(h.commit), h.commit);
+  } finally { await s.stop(); }
+});
+
+test('health reports GLOWUP_COMMIT when it is set', async () => {
+  const s = await boot({ GLOWUP_COMMIT: 'abc1234' });
+  try {
+    assert.equal((await (await fetch(`${s.base}/api/health`)).json()).commit, 'abc1234');
   } finally { await s.stop(); }
 });
 
