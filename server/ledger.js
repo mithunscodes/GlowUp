@@ -48,7 +48,7 @@ export function summarize(messages, { topicId, team = [] } = {}) {
     return {
       at: Date.parse(m.at) || Math.round(Number(m.consensusAt) * 1000),
       name: m.name, payer: m.payer, team: !!isTeam,
-      stage: m.stage ?? 'written', via: m.via ?? 'web',
+      stage: m.stage ?? 'written', via: m.via ?? 'web', contextHash: m.contextHash ?? null,
       revenueHbar: tinybarToHbar(revenue), costsHbar: tinybarToHbar(costs),
       modelUsd: m.costs?.modelUsd ?? '0', sepoliaGasEth: m.costs?.sepoliaGasEth ?? '0',
       links, _rev: revenue, _cost: costs,

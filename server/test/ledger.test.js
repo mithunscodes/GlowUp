@@ -54,3 +54,9 @@ test('a job that posts drafted, then written, counts once; agents and team are s
   assert.equal(j1.via, 'x402');
   assert.ok(j1.links.some((l) => l.label === 'ENS write'));
 });
+
+test('ledger rows carry the receipt\'s context fingerprint', async () => {
+  const { summarize } = await import('../ledger.js');
+  const l = summarize([{ type: 'job', job: 'j1', sequence: 1, name: 'a.eth', stage: 'written', contextHash: 'abc' }, { type: 'job', job: 'j2', sequence: 2, name: 'b.eth' }], { topicId: '0.0.1' });
+  assert.deepEqual(l.jobs.map((j) => j.contextHash), [null, 'abc']);
+});

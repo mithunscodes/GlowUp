@@ -6,11 +6,28 @@ import { grantTx, revokeTx } from './ens-tx.js';
 import { clientKey } from './ratelimit.js';
 import { cleanName } from './names.js';
 import { parseAgentContext } from '../interview/parse-profile.js';
-import { HEDERA } from './config.js';
+import { contextHash } from './hcs.js';
 
 export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {}, missingRoles }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
   let directory = { at: 0, rows: null };
+  const WROTE = new Set(['written', 'approved']);
+  // Glow-Up's own record of writing this name: the newest written job on the
+  // public ledger (newest first), or a finished job on this server.
+  async function proofOfWrite(name, book) {
+    try {
+      book ??= await ledger();
+    } catch {
+      book = null;
+    }
+    const row = (book?.jobs ?? []).find((j) => j.name === name && WROTE.has(j.stage ?? 'written'));
+    if (row) return { receipt: row.links?.find((l) => l.label === 'HCS')?.href ?? null, contextHash: row.contextHash ?? null };
+    const local = jobs.latestReceipt?.(name);
+    return local ? { receipt: local, contextHash: null } : null;
+  }
+  // true: the live agent-context is exactly what Glow-Up wrote; false: it was
+  // changed since; null: the receipt is older than this check.
+  const matches = (proof, context) => (proof.contextHash ? proof.contextHash === contextHash(context) : null);
   async function route(req, res, url) {
     let p;
     try {
@@ -48,7 +65,7 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       if (Date.now() - directory.at < 60_000 && directory.rows) return answer();
       const book = await ledger();
       const names = [...new Set((book?.jobs ?? [])
-        .filter((j) => (j.stage ?? 'written') === 'written' && cleanName(j.name ?? ''))
+        .filter((j) => WROTE.has(j.stage ?? 'written') && cleanName(j.name ?? ''))
         .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
         .map((j) => cleanName(j.name)))].slice(0, 50);
       const rows = await mapLimit(names, 8, async (name) => {
@@ -56,6 +73,9 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
           const records = await free.readRecords(name);
           const profile = parseAgentContext(records?.['agent-context']);
           if (!profile) return null;
+          // Leave out profiles edited since Glow-Up wrote them: their labels can't be trusted.
+          const proof = await proofOfWrite(name, book);
+          if (!proof || matches(proof, records['agent-context']) === false) return null;
           const price = profile.lines.find((l) => l.section === 'price')?.text ?? null;
           const text = [name, profile.description, ...profile.lines.map((l) => l.text)].join('\n').toLowerCase();
           return { name, description: profile.description ?? null, class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}`, text };
@@ -73,7 +93,10 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       const records = await free.readRecords(name);
       const profile = parseAgentContext(records?.['agent-context']);
       if (!profile) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
-      const job = String(records.glowup ?? profile.glowup_job ?? '').match(/^hcs:(0\.0\.\d+)\/(\d+)$/);
+      // Anyone can put "profile_by: glowup.eth" in their own records: only serve
+      // names that Glow-Up's ledger shows it wrote.
+      const proof = await proofOfWrite(name);
+      if (!proof) return send(res, 404, { error: `${name} has a profile that says it is by Glow-Up, but Glow-Up has no record of writing it`, check: `/api/names/${name}` });
       // The agent's own endpoint records, as it set them (not checked by Glow-Up beyond the test call).
       const endpoints = {};
       for (const [key, value] of Object.entries(records)) {
@@ -82,7 +105,7 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       }
       return send(res, 200, {
         name, profile, class: records.class ?? null, endpoints,
-        receipt: job ? `${HEDERA.hashscan}/topic/${job[1]}/message/${job[2]}` : (jobs.latestReceipt?.(name) ?? null),
+        receipt: proof.receipt, matchesWrite: matches(proof, records['agent-context']),
       });
     }
     if (p[1] === 'names' && p.length === 4 && (p[3] === 'grant' || p[3] === 'revoke') && method === 'GET') {

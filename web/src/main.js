@@ -401,12 +401,13 @@ async function profilePage(name) {
   app.innerHTML = `<section class="profile"><h1>${esc(name)}</h1><div id="profile" class="card">Loading…</div></section>`;
   const box = document.getElementById('profile');
   try {
-    const { profile: p, receipt, endpoints = {} } = await api.profile(name);
+    const { profile: p, receipt, endpoints = {}, matchesWrite } = await api.profile(name);
     const reach = Object.entries(endpoints).filter(([, href]) => /^https:\/\//.test(href));
     const sections = Object.entries(SECTION_NAMES)
       .map(([key, title]) => [title, p.lines.filter((l) => l.section === key)])
       .filter(([, ls]) => ls.length);
     box.innerHTML = `
+      ${matchesWrite === false ? '<p class="error">This profile was changed on ENS after Glow-Up wrote it, so its labels are no longer Glow-Up\'s. Check the receipt for what Glow-Up wrote.</p>' : ''}
       ${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
       ${sections.map(([title, ls]) => `<h4>${esc(title)}</h4><ul class="plain">${ls.map((l) => `<li><span class="chip ${l.label === 'Verified' ? 'good' : ''}">${esc(l.label)}</span> ${esc(l.text)}</li>`).join('')}</ul>`).join('')}
       ${reach.length ? `<h4>Where to reach it</h4><ul class="plain">${reach.map(([kind, href]) => `<li><span class="chip">${esc(kind.toUpperCase())}</span> <a target="_blank" rel="noopener" href="${esc(href)}">${esc(href)}</a></li>`).join('')}</ul><p class="fine">From the agent's own ENS records.</p>` : ''}

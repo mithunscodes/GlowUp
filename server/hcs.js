@@ -1,7 +1,14 @@
 // Glow-Up's public job ledger: one message per job on a Hedera Consensus Service
 // topic that only Glow-Up's key can post to. Anyone can read it on HashScan.
 import { Client, PrivateKey, AccountId, TopicMessageSubmitTransaction } from '@hashgraph/sdk';
+import { createHash } from 'node:crypto';
 import { HEDERA } from './config.js';
+
+// A short fingerprint of the agent-context Glow-Up wrote, so anyone can tell
+// whether the profile on ENS is still the one Glow-Up wrote.
+export function contextHash(text) {
+  return text ? createHash('sha256').update(String(text)).digest('hex').slice(0, 32) : null;
+}
 
 export const RECEIPT_VERSION = 1;
 
@@ -44,6 +51,7 @@ export function jobReceipt(job, { now = new Date(), stage = 'written' } = {}) {
     team: !!job.team,
     sources: (job.draft?.sources ?? []).map((s) => ({ id: s.id, label: s.label, origin: s.origin })),
     records: Object.keys(job.written ?? {}),
+    contextHash: contextHash(job.written?.['agent-context']),
     writeTx: job.writeTx ?? null,
     mode: job.mode ?? null,
   });

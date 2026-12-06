@@ -127,14 +127,23 @@ test('grant route says so when Glow-Up already has the roles', async () => {
 });
 
 test('profiles route returns a Glow-Up profile as data, or 404', async () => {
+  const { contextHash } = await import('../hcs.js');
   const { buildAgentContext } = await import('../../interview/profile.js');
   const context = buildAgentContext({ name: 'haikusmith.eth', verified: { description: { text: 'Writes haiku.' }, lines: [{ section: 'does', text: 'Answered a paid test call.', label: 'Verified' }] }, updated: '2026-12-06', jobRef: 'hcs:0.0.11750936/8' });
   const store = makeStore();
   const events = makeEvents(store);
   const app = createApp({
     settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
-    inspect: async () => info, freeCheck: async () => ({}), ledger: async () => ({}),
-    readRecords: async (name) => (name === 'haikusmith.eth' ? { 'agent-context': context, class: 'Agent', glowup: 'hcs:0.0.11750936/8', 'agent-endpoint[a2a]': 'https://haiku.example.com/a2a', 'agent-endpoint[web]': 'javascript:alert(1)' } : { description: 'haiku bot' }),
+    inspect: async () => info, freeCheck: async () => ({}),
+    ledger: async () => ({ jobs: [
+      { name: 'haikusmith.eth', stage: 'written', contextHash: contextHash(context), links: [{ label: 'HCS', href: 'https://hashscan.io/testnet/topic/0.0.11750936/message/8' }] },
+      { name: 'edited.eth', stage: 'approved', contextHash: contextHash('what Glow-Up wrote'), links: [{ label: 'HCS', href: 'https://hashscan.io/testnet/topic/0.0.11750936/message/9' }] },
+    ] }),
+    readRecords: async (name) => {
+      if (name === 'haikusmith.eth') return { 'agent-context': context, class: 'Agent', glowup: 'hcs:0.0.11750936/1', 'agent-endpoint[a2a]': 'https://haiku.example.com/a2a', 'agent-endpoint[web]': 'javascript:alert(1)' };
+      if (name === 'faker.eth' || name === 'edited.eth') return { 'agent-context': context };
+      return { description: 'haiku bot' };
+    },
     serveSite: async (_p, res) => res.end('site'),
   });
   const server = http.createServer(app).listen(0);
@@ -144,7 +153,12 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
     const r = await (await fetch(`${base}/api/profiles/haikusmith.eth`)).json();
     assert.equal(r.profile.description, 'Writes haiku.');
     assert.equal(r.profile.verified, 1);
-    assert.equal(r.receipt, 'https://hashscan.io/testnet/topic/0.0.11750936/message/8');
+    assert.equal(r.receipt, 'https://hashscan.io/testnet/topic/0.0.11750936/message/8', 'the receipt comes from the ledger, not the name\'s own glowup record');
+    assert.equal(r.matchesWrite, true);
+    const faked = await fetch(`${base}/api/profiles/faker.eth`);
+    assert.equal(faked.status, 404, 'a profile Glow-Up never wrote is not served');
+    assert.match((await faked.json()).error, /no record of writing it/);
+    assert.equal((await (await fetch(`${base}/api/profiles/edited.eth`)).json()).matchesWrite, false);
     assert.deepEqual(r.endpoints, { a2a: 'https://haiku.example.com/a2a' }, 'only https endpoints are passed on');
     assert.equal((await fetch(`${base}/api/profiles/bareagent.eth`)).status, 404);
     assert.equal((await fetch(`${base}/api/profiles/nope`)).status, 400);
@@ -164,6 +178,7 @@ test('profiles directory lists written names that still have a Glow-Up profile',
       ledgerCalls++;
       return { jobs: [
         { name: 'haikusmith.eth', stage: 'written', at: 2 },
+        { name: 'edited.eth', stage: 'written', at: 6, contextHash: 'not-the-live-one' },
         { name: 'haikusmith.eth', stage: 'written', at: 1 },
         { name: 'bareagent.eth', stage: 'drafted', at: 3 },
         { name: 'gone.eth', stage: 'written', at: 4 },
@@ -171,7 +186,7 @@ test('profiles directory lists written names that still have a Glow-Up profile',
       ] };
     },
     readRecords: async (name) => {
-      if (name === 'haikusmith.eth') return { 'agent-context': context, class: 'Agent' };
+      if (name === 'haikusmith.eth' || name === 'edited.eth') return { 'agent-context': context, class: 'Agent' };
       if (name === 'gone.eth') throw new Error('rpc down');
       return {};
     },

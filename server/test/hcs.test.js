@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jobReceipt } from '../hcs.js';
+import { jobReceipt, contextHash } from '../hcs.js';
 
 test('a job receipt carries the money, sources and records but no answers or text', () => {
   const job = {
@@ -29,4 +29,12 @@ test('a receipt with many long source links still fits one HCS chunk', () => {
   assert.equal(r.revenueHbar, '5');
   assert.ok(r.sources.length > 0 && r.sourcesMore > 0);
   assert.equal(r.sources.length + r.sourcesMore, 30);
+  assert.equal(r.contextHash, contextHash('y'), 'the fingerprint survives trimming');
+});
+
+test('the receipt fingerprints the agent-context that was written, and nothing else', () => {
+  assert.equal(contextHash('y').length, 32);
+  assert.notEqual(contextHash('y'), contextHash('y '));
+  assert.equal(contextHash(''), null);
+  assert.equal(jobReceipt({ id: 'j1', name: 'a.eth', written: { description: 'x' } }).contextHash, null);
 });
