@@ -15,8 +15,10 @@ aws() { command aws --region "$REGION" "$@"; }
 aws sts get-caller-identity --query Arn --output text >/dev/null || {
   echo "The AWS CLI is not signed in. Run:  aws login --region $REGION   (then run this again)"; exit 1; }
 ZONE="$(aws lightsail get-regions --include-availability-zones --query "regions[?name=='$REGION'].availabilityZones[0].zoneName" --output text)"
-# Smallest Linux plan with at least 1 GB of memory (the build needs it).
-read -r BUNDLE PRICE RAM <<<"$(aws lightsail get-bundles --query "bundles[?isActive && contains(supportedPlatforms, 'LINUX_UNIX') && ramSizeInGb >= \`1\`] | sort_by(@, &price)[0].[bundleId, price, ramSizeInGb]" --output text)"
+# Smallest Linux plan with at least 1 GB of memory (the build needs it) and a public
+# IPv4 address: the cheapest plans are IPv6-only ("_ipv6_" ids), which sslip.io,
+# Let's Encrypt over IPv4 and many visitors can't reach.
+read -r BUNDLE PRICE RAM <<<"$(aws lightsail get-bundles --query "bundles[?isActive && contains(supportedPlatforms, 'LINUX_UNIX') && ramSizeInGb >= \`1\` && !contains(bundleId, 'ipv6')] | sort_by(@, &price)[0].[bundleId, price, ramSizeInGb]" --output text)"
 BLUEPRINT="$(aws lightsail get-blueprints --query "blueprints[?starts_with(blueprintId, 'ubuntu_24')].blueprintId | [0]" --output text)"
 echo "Plan: $NAME in $ZONE, $BLUEPRINT, bundle $BUNDLE ($RAM GB) at \$$PRICE a month, plus a free static IP while attached."
 [ "${1:-}" = "--yes" ] || { echo "Nothing created. Run again with --yes to create it."; exit 0; }
@@ -31,6 +33,12 @@ if [ ! -f "$KEY" ]; then
   aws lightsail create-key-pair --key-pair-name "$NAME-key" --query privateKeyBase64 --output text > "$KEY"
   chmod 600 "$KEY"
 fi
+OLD_BUNDLE="$(aws lightsail get-instance --instance-name "$NAME" --query instance.bundleId --output text 2>/dev/null || true)"
+case "$OLD_BUNDLE" in *ipv6*)
+  echo "The existing server $NAME is on an IPv6-only plan ($OLD_BUNDLE) and can't be reached over IPv4."
+  echo "Delete it (aws lightsail delete-instance --instance-name $NAME --region $REGION) and run this again."
+  exit 1;;
+esac
 if ! aws lightsail get-instance --instance-name "$NAME" >/dev/null 2>&1; then
   aws lightsail create-instances --instance-names "$NAME" --availability-zone "$ZONE" \
     --blueprint-id "$BLUEPRINT" --bundle-id "$BUNDLE" --key-pair-name "$NAME-key" >/dev/null
