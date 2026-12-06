@@ -168,12 +168,14 @@ test('delegated approve: checks the grant, writes, posts the receipt', async () 
 });
 
 test('direct approve hands back the transaction for the owner to send', async () => {
-  const { store, jobs, id } = approveSetup({ writePath: 'direct' });
+  const { store, jobs, id, sent } = approveSetup({ writePath: 'direct' });
   await assert.rejects(jobs.approve(id, { fields, mode: 'delegated', signature: '0x1', signer: '0x1', grantTx: GRANT }), /delegated write/);
   const out = await jobs.approve(id, { fields, mode: 'direct', signature: '0x1', signer: '0x1' });
   assert.equal(out.tx.to, '0xd6EB7Af9Db27F1B8203FAC4b2f1b334C01c972DD');
   assert.equal(out.tx.chainId, 11155111);
   assert.equal(store.get(id).status, 'done');
+  assert.equal(sent.hcs.stage, 'approved'); // Glow-Up didn't write it, so the receipt doesn't say written
+  assert.equal(store.get(id).hcs.sequence, 7);
 });
 
 test('a bad signature writes nothing', async () => {

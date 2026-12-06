@@ -347,7 +347,7 @@ function renderReceipt(job, body) {
 function ledgerRows(jobs) {
   if (!jobs.length) return '<p class="muted">None yet.</p>';
   return `<table><thead><tr><th>When</th><th>Name</th><th>Paid by</th><th>Status</th><th>Earned</th><th>Spent</th><th>Proof</th></tr></thead>
-    <tbody>${jobs.map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${esc(j.name)}</td><td>${esc(j.payer)}${j.via === 'x402' ? ' <span class="chip">agent, over x402</span>' : ''}</td><td>${j.stage === 'drafted' ? 'Drafted, owner has not approved' : 'Written to ENS'}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
+    <tbody>${jobs.map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${esc(j.name)}</td><td>${esc(j.payer)}${j.via === 'x402' ? ' <span class="chip">agent, over x402</span>' : ''}</td><td>${({ drafted: 'Drafted, owner has not approved', approved: 'Approved, owner sends the write' })[j.stage] ?? 'Written to ENS'}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
 }
 
 async function ledger() {

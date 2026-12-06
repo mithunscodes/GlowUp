@@ -26,7 +26,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     if (!hcs) return null;
     try {
       const posted = await hcs.submit(jobReceipt(store.get(id), { stage }));
-      store.update(id, { ...(stage === 'written' ? { hcs: posted } : { hcsDrafted: posted }), receiptPending: undefined });
+      store.update(id, { ...(stage === 'drafted' ? { hcsDrafted: posted } : { hcs: posted }), receiptPending: undefined });
       events.log(id, { text: `Receipt posted to the public ledger (message ${posted.sequence})`, link: posted.link });
       return posted;
     } catch (e) {
@@ -225,7 +225,8 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     }
 
     store.update(id, { status: 'done', mode, written: fields, writeTx, grantTx: grantTx ?? null, signer });
-    const hcsLink = (await postReceipt(id, 'written'))?.link ?? null;
+    // In direct mode the owner sends the write themselves, so Glow-Up can only say it was approved.
+    const hcsLink = (await postReceipt(id, mode === 'direct' ? 'approved' : 'written'))?.link ?? null;
     store.update(id, (j) => {
       j.links = {
         payment: j.payment?.link ?? null,

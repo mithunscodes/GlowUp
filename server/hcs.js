@@ -7,7 +7,7 @@ export const RECEIPT_VERSION = 1;
 
 // Keep receipts small and free of personal data: addresses, names, hashes, amounts.
 // stage: 'drafted' once paid and interviewed (revenue and test-call cost are final),
-// 'written' once the owner approved. The ledger keeps the latest receipt per job.
+// 'written' once Glow-Up wrote it, or 'approved' when the owner sends the write themselves. The ledger keeps the latest receipt per job.
 export function jobReceipt(job, { now = new Date(), stage = 'written' } = {}) {
   return {
     v: RECEIPT_VERSION,
