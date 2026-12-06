@@ -16,7 +16,7 @@ export function glowupCard({ publicUrl, priceHbar }) {
       {
         id: 'ens-profile',
         name: 'Write an ENS profile for an agent',
-        description: `Reads the agent's ENS records, agent card, x402 price and README, pays for one test call, drafts description and agent-context records, and keeps only lines that quote a source. Costs ${priceHbar} HBAR over x402 on Hedera testnet.`,
+        description: `Reads the agent's ENS records, agent card, x402 price and README, pays for one test call, drafts description and agent-context records, and keeps only lines that quote a source. Costs ${priceHbar} HBAR over x402 on Hedera testnet. Replies with the jobId and three links: status (JSON), events (a live log over server-sent events) and approve, the page where the name owner reviews the draft before anything is written.`,
         tags: ['ens', 'agents', 'profiles', 'x402', 'hedera'],
         examples: ['POST {"name":"youragent.eth"}', 'POST {"name":"newagent.eth","answers":{"what":"…","who":"…","hire":"…"}}'],
       },
