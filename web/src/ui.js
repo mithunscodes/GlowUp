@@ -1,4 +1,5 @@
 // Shared by every page: the app root, labels, escaping and small UI helpers.
+import { walletMessage } from './wallet-errors.js';
 export const app = document.getElementById('app');
 export const SECTION_NAMES = { does: 'What it does', for: 'Who it is for', skills: 'Skills', price: 'Price', hire: 'How to hire it', limits: 'Limits' };
 export const RESOLVER_TEXT = {
@@ -27,7 +28,7 @@ export function setBusy(button, busy, text) {
 
 export function showError(where, error) {
   const box = document.querySelector(where);
-  if (box) box.innerHTML = `<p class="error">${esc(error?.message ?? error)}</p>`;
+  if (box) box.innerHTML = `<p class="error">${esc(walletMessage(error))}</p>`;
 }
 
 export function recordsTable(records, { empty = 'Nothing here yet: just a name and an address.' } = {}) {
