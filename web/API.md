@@ -70,7 +70,7 @@ Errors: `400` bad name or path, `403` bad approval signature, `409` wrong job st
 
 `GET /demo/{haikusmith|fxquoter}/.well-known/agent-card.json` and `POST /demo/{…}/a2a`: the two demo agents, each paid over x402 to its own Hedera account.
 
-`GET /api/health` returns `{ ok: true }`.
+`GET /api/health` returns `{ ok: true, version, takingJobs, hcs, testCalls, model, receiptsPending }`. `receiptsPending` counts receipts Hedera hasn't taken yet; they are retried every 5 minutes.
 
 ## Run the site
 - `npm run mock` (fake API on :8787) and `npm run dev` (site on :5173, proxies /api).

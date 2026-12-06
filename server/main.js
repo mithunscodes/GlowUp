@@ -142,7 +142,11 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
 
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   // What this instance can do, for uptime checks and the deploy script. No secrets.
-  const health = { version, takingJobs: hasKey, hcs: !!hcs, testCalls: !!testCall, model: !modelClient };
+  const health = {
+    version, takingJobs: hasKey, hcs: !!hcs, testCalls: !!testCall, model: !modelClient,
+    // Read on every request: receipts waiting to be posted to the HCS topic.
+    get receiptsPending() { return store.all().filter((j) => j.receiptPending).length; },
+  };
   const app = createApp({
     health,
     missingRoles: ensWriter ? (args) => ensWriter.missingRoles(args) : undefined,

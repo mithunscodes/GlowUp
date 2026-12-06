@@ -26,6 +26,7 @@ test('boots without keys and reports free-check-only mode', async () => {
     assert.equal(h.ok, true);
     assert.equal(h.takingJobs, false);
     assert.equal(h.model, false);
+    assert.equal(h.receiptsPending, 0);
     assert.match(h.version, /^\d+\.\d+\.\d+/);
   } finally { await s.stop(); }
 });

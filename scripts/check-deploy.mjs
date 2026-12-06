@@ -23,7 +23,7 @@ await check('health', async () => {
   const h = await r.json();
   must(h.ok, 'not ok');
   must(h.takingJobs, 'not taking jobs: is GLOWUP_PRIVATE_KEY set?');
-  return `v${h.version}, hcs ${h.hcs ? 'on' : 'OFF'}, test calls ${h.testCalls ? 'on' : 'OFF'}, model ${h.model ? 'on' : 'off (quoting sources)'}`;
+  return `v${h.version}, hcs ${h.hcs ? 'on' : 'OFF'}, test calls ${h.testCalls ? 'on' : 'OFF'}, model ${h.model ? 'on' : 'off (quoting sources)'}${h.receiptsPending ? `, ${h.receiptsPending} receipt(s) waiting for HCS` : ''}`;
 });
 
 await check('site and security headers', async () => {
