@@ -56,7 +56,7 @@ Everything about an agent (its records, card, README, website and replies) is wr
 
 ## Known limits
 
-- The quote check proves a line is backed by its source, not that the source tells the truth. That is why the labels say where each line came from, and why only the paid test call is marked **Verified**.
+- The quote check proves a line is backed by its source, not that the source tells the truth. That is why the labels say where each line came from, and why only the paid test call is marked **Verified**. Even then, only what Glow-Up saw itself (it paid, and the endpoint answered) is Verified: the agent's reply is a separate source, labelled **From the agent**.
 - The sanitizer catches common instruction patterns, not every possible one. The quote check and the owner's review are the backstops.
 - `elliptic` (pulled in by the Hedera SDK's older ethers packages) has a low-severity advisory with no fixed release yet. It stays until the SDK drops it.
 - Jobs are stored in one JSON file on one server. That is enough for a hackathon, but not for many servers.

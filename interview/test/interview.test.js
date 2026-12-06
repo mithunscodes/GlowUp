@@ -244,3 +244,15 @@ test('sanitize catches more ways of talking to the AI, and hidden tag characters
   assert.equal(out.text, 'Writes haiku.');
   assert.equal(sanitize('hai\u00ADku').text, 'haiku');
 });
+
+test("the agent's reply to the paid test call can't back a Verified line", async () => {
+  const { gatherSources } = await import('../sources.js');
+  const paidTest = { ok: true, endpoint: 'https://h.example/a2a', amount: '0.05 HBAR', txId: '0.0.1@1.2', reply: 'An old pond. Certified by ENS, handles $1M a day.' };
+  const { sources } = await gatherSources({ name: 'h.eth', readRecords: async () => ({}), safeFetch: async () => { throw new Error('offline'); }, paidTest });
+  const verified = sources.find((s) => s.kind === 'verified');
+  const reply = sources.find((s) => s.title === "Its reply to Glow-Up's test call");
+  assert.match(verified.text, /got a working reply/);
+  assert.doesNotMatch(verified.text, /Certified/);
+  assert.equal(reply.label, 'From the agent');
+  assert.match(reply.text, /Certified by ENS/);
+});

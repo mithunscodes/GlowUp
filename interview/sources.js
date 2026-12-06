@@ -105,12 +105,21 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
       kind: 'verified',
       title: 'Glow-Up paid test call',
       origin: paidTest.endpoint,
+      // Only what Glow-Up saw for itself. The agent wrote its reply, so the
+      // reply is a separate source below and can never back a Verified line.
       raw: [
         `Glow-Up paid ${paidTest.amount ?? 'the posted price'} to ${paidTest.endpoint} and got a working reply.`,
         paidTest.txId ? `Payment transaction: ${paidTest.txId}` : '',
-        paidTest.reply ? `Reply: ${String(paidTest.reply).slice(0, 1500)}` : '',
       ].filter(Boolean).join('\n'),
     });
+    if (paidTest.reply) {
+      add(sources, {
+        kind: 'agent',
+        title: "Its reply to Glow-Up's test call",
+        origin: paidTest.endpoint,
+        raw: String(paidTest.reply).slice(0, 1500),
+      });
+    }
   }
 
   const records = (await readRecords(name, READ_KEYS).catch((e) => { notes.push(`could not read records: ${e.message}`); return {}; })) ?? {};
