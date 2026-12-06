@@ -70,7 +70,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       unpaid = store.all().filter((j) => j.status === 'awaiting_payment');
       if (unpaid.length >= maxUnpaid) throw new HttpError(503, 'Too many unpaid jobs are open right now: try again in a few minutes');
     }
-    // A few thousandths of an HBAR at most, different for every open job: the amount says which job a payment is for.
+    // At most 0.001 HBAR (100,000 tinybars) on top of the price, different for every open job: the amount says which job a payment is for.
     const taken = new Set(unpaid.map((j) => j.priceHbar));
     let priceHbar;
     do priceHbar = tinybarToHbar(hbarToTinybar(settings.priceHbar) + BigInt(randomInt(1, 100_000)));
