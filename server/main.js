@@ -116,10 +116,13 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   for (const agent of DEMO_AGENTS) {
     const key = env[agent.keyEnv];
     const evm = env[agent.addressEnv];
-    if (!key || !evm || env.GLOWUP_DEMO_AGENTS === 'off') continue;
+    if (!evm) continue;
     try {
       const acct = await mirror(`/api/v1/accounts/${evm}?transactions=false`);
       if (!acct?.account) { console.error(`${agent.ensName}: no Hedera account yet (run scripts/fund-demo-agents.mjs)`); continue; }
+      // The demo agents are ours: their payments to Glow-Up are team tests, never revenue.
+      if (!settings.team.includes(acct.account)) settings.team.push(acct.account);
+      if (!key || env.GLOWUP_DEMO_AGENTS === 'off') continue;
       const server402 = await makeResourceServer({ facilitator: makeLocalFacilitator({ accountId: acct.account, privateKey: key }) });
       demoSellers.set(agent.slug, makeSeller({
         server: server402, payTo: acct.account, priceHbar: agent.priceHbar,

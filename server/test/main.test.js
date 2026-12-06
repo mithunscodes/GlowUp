@@ -48,3 +48,14 @@ test('takes no jobs without a key', async () => {
     assert.ok(res.status >= 400, `expected a refusal, got ${res.status}`);
   } finally { await s.stop(); }
 });
+
+test('the demo agents count as team payers even when GLOWUP_TEAM_PAYERS is not set', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'glowup-main-'));
+  const mirror = async (p) => (p.includes('0x00000000000000000000000000000000000000a1') ? { account: '0.0.555' } : null);
+  const quiet = console.error; console.error = () => {};
+  try {
+    const built = await buildServer({ GLOWUP_DATA_DIR: dataDir, GLOWUP_DEMO_AGENTS: 'off', AGENT1_ADDRESS: '0x00000000000000000000000000000000000000a1', AGENT2_ADDRESS: '0x00000000000000000000000000000000000000a2' }, { mirror });
+    assert.deepEqual(built.settings.team, ['0.0.555']);
+    built.close();
+  } finally { console.error = quiet; }
+});
