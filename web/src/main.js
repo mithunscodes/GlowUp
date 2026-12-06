@@ -264,6 +264,7 @@ function renderDraft(job, body) {
       <div class="card before"><h3>Before</h3>${recordsTable(job.before)}</div>
       <form id="draft" class="card after">
         <h3>After <span class="muted">(edit anything; edited lines become "Owner says")</span></h3>
+        ${job.via === 'x402' && [v.description, ...(v.lines ?? [])].some((l) => l?.label === 'Owner says') ? '<p class="note">An agent ordered this profile over x402 and sent the answers marked <b>Owner says</b>. Check them: approving makes them your words.</p>' : ''}
         ${job.draft.records.avatar ? `<img class="avatar" alt="Avatar of ${esc(job.name)}" src="${esc(job.draft.records.avatar)}" />` : ''}
         <label class="desc">Bio
           <textarea name="description" maxlength="280" data-original="${esc(v.description?.text ?? '')}">${esc(v.description?.text ?? '')}</textarea>

@@ -108,3 +108,4 @@ ul.plain li { margin: 8px 0; line-height: 1.5; }
 .agent-name { font-size: 1.2rem; font-weight: 700; }
 .agent-name a { color: inherit; text-decoration: none; }
 .agent-name a:hover { text-decoration: underline; }
+.note { background: var(--glow-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; }

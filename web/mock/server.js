@@ -58,7 +58,8 @@ http.createServer(async (req, res) => {
     if (p[1] === 'jobs' && p.length === 2 && req.method === 'POST') {
       const { name } = await readBody(req);
       const id = Math.random().toString(36).slice(2, 10);
-      jobs.set(id, { id, name, status: 'awaiting_payment', log: [], before: { description: 'haiku bot' }, writePath: 'delegated' });
+      // Names starting with "agent" stand for a job an agent ordered over x402, with answers.
+      jobs.set(id, { id, name, status: 'awaiting_payment', log: [], before: { description: 'haiku bot' }, writePath: 'delegated', ...(name.startsWith('agent') ? { via: 'x402' } : {}) });
       return send(res, 200, { id, name, priceHbar: '5', payTo: '0x7a7F6Ad614c092D8573073035A2f8C6Ad312Ca73', accountId: '0.0.0000', expiresAt: Date.now() + 3600e3 });
     }
     const job = jobs.get(p[2]);
@@ -91,7 +92,11 @@ http.createServer(async (req, res) => {
         return;
       }
       setTimeout(() => {
-        const verified = verifyDraft(draft, sources);
+        const agentOrder = job.via === 'x402';
+        const owner = { id: 'S5', kind: 'owner', label: 'Owner says', title: 'Answers sent with the order', origin: 'owner', text: 'It answers within a second.' };
+        const verified = agentOrder
+          ? verifyDraft({ ...draft, lines: [...draft.lines, { section: 'limits', text: 'It answers within a second.', evidence: [{ source: 'S5', quote: 'It answers within a second.' }] }] }, [...sources, owner])
+          : verifyDraft(draft, sources);
         job.log = steps;
         job.status = 'draft';
         job.draftedAt = Date.now();
