@@ -6,6 +6,8 @@ import { checkRecords } from '../interview/records.js';
 
 export async function verifyApproval({ client, jobId, name, fields, signature, signer, owner }) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { ok: false, error: 'Missing the records to write' };
+  if (!Object.keys(fields).length) return { ok: false, error: 'There are no records to write' };
+  if (Object.values(fields).every((v) => typeof v === 'string' && !v.trim())) return { ok: false, error: 'Every record is empty: there is nothing to write' };
   const problems = checkRecords(fields);
   if (problems.length) return { ok: false, error: `Can't write these records: ${problems.join('; ')}` };
   if (!isHex(signature)) return { ok: false, error: 'Missing the approval signature' };

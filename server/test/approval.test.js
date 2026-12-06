@@ -31,3 +31,11 @@ test('rejects a signature for another job', async () => {
   const signature = await owner.signMessage({ message: approvalMessage({ jobId: 'job2', name: 'haikusmith.eth', fields }) });
   assert.equal((await verifyApproval({ ...base, signature })).ok, false);
 });
+
+test('rejects an approval with nothing to write', async () => {
+  const signature = await owner.signMessage({ message: approvalMessage({ jobId: 'job1', name: 'haikusmith.eth', fields: {} }) });
+  let out = await verifyApproval({ ...base, signature, fields: {} });
+  assert.match(out.error, /no records/);
+  out = await verifyApproval({ ...base, signature, fields: { description: '  ', class: '' } });
+  assert.match(out.error, /nothing to write/);
+});
