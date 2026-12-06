@@ -98,6 +98,7 @@ function cardUrls(records) {
 export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers, paidTest }) {
   const sources = [];
   const notes = [];
+  let payment = null; // { endpoint, offers } from the first 402 reply, for the paid test call
 
   if (paidTest?.ok) {
     add(sources, {
@@ -142,6 +143,7 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
       if (res.status !== 402) continue;
       const offers = parse402(res);
       if (offers) {
+        payment = { endpoint: url, offers };
         add(sources, { kind: 'agent', title: 'Price from its payment reply', origin: url, raw: `Endpoint: ${url}\nPaid over x402: the endpoint answers with HTTP 402 and these payment terms.\n${priceToText(offers)}` });
         break;
       }
@@ -173,7 +175,7 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
   }
 
   const removed = sources.flatMap((s) => s.removed.map((r) => ({ source: s.id, text: r })));
-  return { sources, records, notes, removed };
+  return { sources, records, notes, removed, payment };
 }
 
 // Thin means the draft would be mostly guesswork: ask the owner the three questions first.

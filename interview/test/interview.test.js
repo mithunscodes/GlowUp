@@ -158,3 +158,12 @@ test('blank names get the three questions instead of a paid draft', async () => 
   const out = await runInterview({ name: 'bareagent.eth', readRecords: async () => ({}), safeFetch: fakeFetch({}), client: fakeClient({}) });
   assert.equal(out.status, 'needs_answers');
 });
+
+test('gatherSources hands back the x402 offer for the paid test call', async () => {
+  const { gatherSources } = await import('../sources.js');
+  const out = await gatherSources({ name: 'haikusmith.eth', readRecords: async () => records, safeFetch: fakeFetch(routes) });
+  assert.equal(out.payment.endpoint, 'https://haiku.example.com/a2a');
+  assert.deepEqual(out.payment.offers[0], { scheme: 'exact', network: 'hedera:testnet', amount: '5000000', asset: '0.0.0', payTo: '0.0.1234', description: 'One haiku' });
+  const none = await gatherSources({ name: 'bareagent.eth', readRecords: async () => ({}), safeFetch: fakeFetch({}) });
+  assert.equal(none.payment, null);
+});
