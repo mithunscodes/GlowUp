@@ -305,3 +305,19 @@ test('a receipt that failed to post is posted again on the next start', async ()
   assert.equal(store.get(job.id).receiptPending, undefined);
   assert.equal(store.get(job.id).hcsDrafted.sequence, 12);
 });
+
+test('the interview keeps today\'s records and the write path for the review page', async () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  const deps = {
+    gather: async () => ({ records: { description: 'haiku bot' }, sources: [] }),
+    inspect: async () => ({ writePath: 'delegated' }),
+    runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'm' }),
+  };
+  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const job = store.create({ name: 'haikusmith.eth', status: 'paid', log: [] });
+  await jobs.interview(job.id);
+  const out = jobs.get(job.id);
+  assert.equal(out.writePath, 'delegated');
+  assert.deepEqual(out.before, { description: 'haiku bot' });
+});

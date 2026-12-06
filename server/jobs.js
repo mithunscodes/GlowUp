@@ -128,6 +128,9 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     const log = (line) => events.log(id, line);
     try {
       const found = await gather(job.name);
+      // The review page shows these: today's records, and which approve buttons the resolver allows.
+      const info = inspect ? await inspect(job.name).catch(() => null) : null;
+      store.update(id, { before: found.records ?? {}, writePath: info?.writePath ?? null });
       const recordCount = Object.keys(found.records ?? {}).length;
       log({ text: recordCount ? `Read ${recordCount} record${recordCount === 1 ? '' : 's'} on ${job.name}` : `${job.name} has no records yet` });
       if (found.sources.some((s) => s.title === 'Agent card')) log({ text: 'Found its agent card' });
@@ -250,7 +253,12 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         store.update(job.id, { status: 'draft' });
         events.log(job.id, { text: 'The server restarted during the write: check the ENS app, and approve again if the profile is not there', kind: 'warn' });
         n += 1;
-      } else if (job.receiptPending) {
+      } else if (job.status === 'draft' && job.writePath === undefined && inspect) {
+        // Drafted by an older version that didn't keep the write path: look it up once.
+        inspect(job.name).then((info) => store.update(job.id, { writePath: info?.writePath ?? null }), () => {});
+        n += 1;
+      }
+      if (job.receiptPending && !['paid', 'interviewing'].includes(job.status)) {
         postReceipt(job.id, job.receiptPending);
         n += 1;
       }
