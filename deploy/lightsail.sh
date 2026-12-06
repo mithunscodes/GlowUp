@@ -47,7 +47,10 @@ if ! aws lightsail get-instance --instance-name "$NAME" >/dev/null 2>&1; then
 fi
 until [ "$(aws lightsail get-instance-state --instance-name "$NAME" --query state.name --output text)" = running ]; do sleep 5; done
 aws lightsail get-static-ip --static-ip-name "$NAME-ip" >/dev/null 2>&1 || aws lightsail allocate-static-ip --static-ip-name "$NAME-ip" >/dev/null
+# Attaching fails harmlessly when it is already attached: check where it ended up instead.
 aws lightsail attach-static-ip --static-ip-name "$NAME-ip" --instance-name "$NAME" >/dev/null 2>&1 || true
+ATTACHED="$(aws lightsail get-static-ip --static-ip-name "$NAME-ip" --query staticIp.attachedTo --output text)"
+[ "$ATTACHED" = "$NAME" ] || { echo "The static IP $NAME-ip is attached to '$ATTACHED', not $NAME. Attach it in the Lightsail console and run this again."; exit 1; }
 aws lightsail put-instance-public-ports --instance-name "$NAME" --port-infos \
   fromPort=22,toPort=22,protocol=tcp fromPort=80,toPort=80,protocol=tcp fromPort=443,toPort=443,protocol=tcp >/dev/null
 IP="$(aws lightsail get-static-ip --static-ip-name "$NAME-ip" --query staticIp.ipAddress --output text)"
