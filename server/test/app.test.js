@@ -185,7 +185,9 @@ test('profiles directory lists written names that still have a Glow-Up profile',
     assert.equal(r.profiles[0].verified, 1);
     assert.equal(r.profiles[0].price, 'One haiku costs 0.05 HBAR.');
     assert.equal(r.profiles[0].profile, '/api/profiles/haikusmith.eth');
-    await fetch(`${base}/api/profiles`);
+    assert.equal(r.profiles[0].text, undefined);
+    assert.equal((await (await fetch(`${base}/api/profiles?q=HAIKU%20paid`)).json()).profiles.length, 1);
+    assert.equal((await (await fetch(`${base}/api/profiles?q=weather`)).json()).profiles.length, 0);
     assert.equal(ledgerCalls, 1, 'the directory is cached for a minute');
   } finally { server.close(); }
 });

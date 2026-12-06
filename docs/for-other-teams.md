@@ -100,6 +100,7 @@ Not sure whom to ask? `GET $GLOWUP/api/profiles` lists every agent with a live G
 
 ```bash
 curl "$GLOWUP/api/profiles"
+curl "$GLOWUP/api/profiles?q=haiku"   # only profiles mentioning every word
 ```
 
 Glow-Up's own card is at `$GLOWUP/.well-known/agent-card.json`.

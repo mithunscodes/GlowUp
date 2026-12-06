@@ -35,7 +35,7 @@ export function glowupCard({ publicUrl, priceHbar }) {
       {
         id: 'list-profiles',
         name: 'List agents Glow-Up has profiled',
-        description: `GET ${publicUrl}/api/profiles: every agent whose Glow-Up profile is live on ENS, with its description, price line and how many lines a paid test call verified. Free.`,
+        description: `GET ${publicUrl}/api/profiles: every agent whose Glow-Up profile is live on ENS, with its description, price line and how many lines a paid test call verified. Add ?q=words to search. Free.`,
         tags: ['ens', 'agents', 'discovery', 'directory', 'free'],
       },
     ],

@@ -10,7 +10,7 @@ import { HEDERA } from './config.js';
 
 export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {}, missingRoles }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
-  let directory = { at: 0, value: null };
+  let directory = { at: 0, rows: null };
   async function route(req, res, url) {
     let p;
     try {
@@ -41,7 +41,11 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
     // The directory: every name Glow-Up has written (from the public ledger),
     // with its profile read live from ENS. Names whose profile is gone are left out.
     if (p[1] === 'profiles' && p.length === 2 && method === 'GET') {
-      if (Date.now() - directory.at < 60_000 && directory.value) return send(res, 200, directory.value);
+      const words = (url.searchParams.get('q') ?? '').toLowerCase().slice(0, 100).split(/\s+/).filter(Boolean);
+      const answer = () => send(res, 200, { profiles: directory.rows
+        .filter((r) => words.every((w) => r.text.includes(w)))
+        .map(({ text, ...row }) => row) });
+      if (Date.now() - directory.at < 60_000 && directory.rows) return answer();
       const book = await ledger();
       const names = [...new Set((book?.jobs ?? [])
         .filter((j) => (j.stage ?? 'written') === 'written' && cleanName(j.name ?? ''))
@@ -53,13 +57,14 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
           const profile = parseAgentContext(records?.['agent-context']);
           if (!profile) return null;
           const price = profile.lines.find((l) => l.section === 'price')?.text ?? null;
-          return { name, description: profile.description ?? null, class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}` };
+          const text = [name, profile.description, ...profile.lines.map((l) => l.text)].join('\n').toLowerCase();
+          return { name, description: profile.description ?? null, class: records.class ?? null, verified: profile.verified, lines: profile.lines.length, price, updated: profile.updated ?? null, profile: `/api/profiles/${name}`, text };
         } catch {
           return null;
         }
       });
-      directory = { at: Date.now(), value: { profiles: rows.filter(Boolean) } };
-      return send(res, 200, directory.value);
+      directory = { at: Date.now(), rows: rows.filter(Boolean) };
+      return answer();
     }
     // A Glow-Up profile as data, for agents choosing whom to hire. Read live from ENS.
     if (p[1] === 'profiles' && p.length === 3 && method === 'GET') {
