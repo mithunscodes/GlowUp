@@ -11,19 +11,33 @@ export function decodeMessage(m) {
   }
 }
 
-export async function readTopic({ mirror, topicId, max = 1000 }) {
+// Reads the topic in order. `after` skips messages up to that sequence number.
+export async function readTopic({ mirror, topicId, max = 1000, after = 0, onRaw }) {
   const out = [];
-  let path = `/api/v1/topics/${topicId}/messages?limit=100&order=asc`;
+  let path = `/api/v1/topics/${topicId}/messages?limit=100&order=asc${after > 0 ? `&sequencenumber=gt:${after}` : ''}`;
   while (path && out.length < max) {
     const page = await mirror(path);
     if (!page) break;
     for (const m of page.messages ?? []) {
+      onRaw?.(m);
       const msg = decodeMessage(m);
       if (msg) out.push(msg);
     }
     path = page.links?.next ?? null;
   }
   return out;
+}
+
+// Keeps what it has read and asks the mirror node only for newer messages,
+// so refreshing the ledger costs one request instead of re-reading the topic.
+export function makeTopicReader({ mirror, topicId, max = 10_000 }) {
+  let messages = [];
+  let last = 0;
+  return async function read() {
+    const fresh = await readTopic({ mirror, topicId, after: last, max: max - messages.length, onRaw: (m) => { last = Math.max(last, Number(m.sequence_number) || 0); } });
+    messages = messages.concat(fresh);
+    return messages;
+  };
 }
 
 const tb = (hbar) => { try { return hbarToTinybar(hbar ?? '0'); } catch { return 0n; } };

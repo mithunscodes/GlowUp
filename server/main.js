@@ -16,7 +16,7 @@ import { makeEnsWriter } from './ens-write.js';
 import { verifyApproval } from './approval.js';
 import { makeMirror, waitForPayment } from './hedera.js';
 import { makeHcs } from './hcs.js';
-import { readTopic, summarize, cachedLedger } from './ledger.js';
+import { makeTopicReader, summarize, cachedLedger } from './ledger.js';
 import { makeTestCaller } from './testcall.js';
 import { createApp } from './app.js';
 import { makeRateLimiter } from './ratelimit.js';
@@ -84,8 +84,9 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
     jobs.retryReceipts().then((n) => { if (n) console.log(`Posted ${n} receipt(s) that had failed before`); }, () => {});
   }, 5 * 60 * 1000).unref();
 
+  const readLedgerTopic = settings.topicId ? makeTopicReader({ mirror, topicId: settings.topicId }) : null;
   const ledger = settings.topicId
-    ? cachedLedger(async () => summarize(await readTopic({ mirror, topicId: settings.topicId }), { topicId: settings.topicId, team: settings.team }))
+    ? cachedLedger(async () => summarize(await readLedgerTopic(), { topicId: settings.topicId, team: settings.team }))
     : async () => summarize([], { topicId: 'none' });
 
   const publicUrl = (env.GLOWUP_PUBLIC_URL ?? `http://localhost:${settings.port}`).replace(/\/$/, '');

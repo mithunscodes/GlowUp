@@ -86,3 +86,22 @@ test('cachedLedger shares one read, caches it, and serves the last good ledger w
   assert.equal(fresh.stale, undefined);
   assert.deepEqual(fresh.jobs, [4]);
 });
+
+test('the topic reader asks only for messages newer than the last one it saw', async () => {
+  const { makeTopicReader } = await import('../ledger.js');
+  const asked = [];
+  let topic = [msg(1, { type: 'job', job: 'a' }), { sequence_number: 2, message: Buffer.from('not json').toString('base64') }];
+  const mirror = async (p) => {
+    asked.push(p);
+    const after = Number((p.match(/sequencenumber=gt:(\d+)/) ?? [])[1] ?? 0);
+    return { messages: topic.filter((m) => m.sequence_number > after), links: { next: null } };
+  };
+  const read = makeTopicReader({ mirror, topicId: '0.0.9' });
+  assert.deepEqual((await read()).map((m) => m.sequence), [1]);
+  topic = [...topic, msg(3, { type: 'job', job: 'b' })];
+  assert.deepEqual((await read()).map((m) => m.sequence), [1, 3]);
+  assert.deepEqual((await read()).map((m) => m.sequence), [1, 3]);
+  assert.match(asked[0], /order=asc$/);
+  assert.match(asked[1], /sequencenumber=gt:2$/, 'a skipped non-JSON message still counts as seen');
+  assert.match(asked[2], /sequencenumber=gt:3$/);
+});
