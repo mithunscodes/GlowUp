@@ -52,6 +52,8 @@ Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test
 | Owner's permission grant (Sepolia) | [Etherscan](https://sepolia.etherscan.io/tx/0xfd66334ff0fe75d849a97785980b1e5d5f7dcf986fc4db71bb344ffaed6462ea) |
 | Glow-Up's write of the profile | [Etherscan](https://sepolia.etherscan.io/tx/0xc57de680370f044cab9212d1855e25eba35ca47c6a17821f2c33594a0508fb79) |
 | The job's receipt | [HCS message 3](https://hashscan.io/testnet/topic/0.0.11750936/message/3) |
+| An agent (fxquoter.eth's account) hiring Glow-Up over x402, settled by Glow-Up as facilitator | [HashScan](https://hashscan.io/testnet/transaction/0.0.11750918-1796526795-262218335) |
+| Demo agents' Hedera accounts | [haikusmith 0.0.11755669](https://hashscan.io/testnet/account/0.0.11755669) · [fxquoter 0.0.11755670](https://hashscan.io/testnet/account/0.0.11755670) |
 
 ## Run it
 
@@ -83,6 +85,7 @@ Keys are never stored in this repo. Set them in the environment, or in a file na
 ### Scripts
 
 - `scripts/e2e-local.mjs`: the whole customer flow against a running server, on real testnets.
+- `scripts/agent-buys.mjs`: an agent hires Glow-Up over x402, with no website.
 - `scripts/fund-demo-agents.mjs`: gives the demo agents Hedera accounts.
 - `scripts/set-demo-records.mjs --url …`: points the demo agents' ENS names at their endpoints.
 - `scripts/set-glowup-records.mjs --url …`: writes glowup.eth's own profile, including `payment-preference`.
