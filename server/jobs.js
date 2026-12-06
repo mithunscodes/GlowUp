@@ -2,6 +2,7 @@
 // agent, let the owner approve, write to ENS, post the receipt to HCS.
 // Every outside system is passed in, so the whole flow runs in tests without a chain.
 import { HttpError } from './http.js';
+import { formatEther } from 'viem';
 import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
 import { jobReceipt } from './hcs.js';
@@ -172,6 +173,9 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         log({ text: 'Permission confirmed on Sepolia', link: `${SEPOLIA.explorer}/tx/${grantTx}` });
         const w = await ensWriter.writeDelegated({ name: job.name, resolver: info.resolver, fields });
         writeTx = w.txHash;
+        if (w.gasUsed && w.effectiveGasPrice) {
+          store.update(id, (j) => { j.costs = { ...j.costs, sepoliaGasEth: formatEther(BigInt(w.gasUsed) * BigInt(w.effectiveGasPrice)) }; });
+        }
         log({ text: `Wrote ${Object.keys(fields).length} records to ${job.name}`, link: `${SEPOLIA.explorer}/tx/${writeTx}` });
       } catch (e) {
         store.update(id, { status: 'draft' });

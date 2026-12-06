@@ -138,7 +138,7 @@ function approveSetup({ writePath = 'delegated', sig = true, hcsFails = false } 
     verifyApproval: async () => (sig ? { ok: true } : { ok: false, error: 'The signature does not match these records' }),
     ensWriter: {
       confirmGrant: async (a) => { sent.grant = a; },
-      writeDelegated: async (a) => { sent.write = a; return { txHash: '0x' + '11'.repeat(32) }; },
+      writeDelegated: async (a) => { sent.write = a; return { txHash: '0x' + '11'.repeat(32), gasUsed: 100000n, effectiveGasPrice: 2000000000n }; },
     },
     hcs: { submit: async (m) => { if (hcsFails) throw new Error('busy'); sent.hcs = m; return { sequence: 7, link: 'https://hashscan.io/testnet/topic/0.0.9/message/7', ref: 'hcs:0.0.9/7' }; } },
   };
@@ -157,6 +157,7 @@ test('delegated approve: checks the grant, writes, posts the receipt', async () 
   assert.equal(sent.grant.txHash, GRANT);
   assert.deepEqual(sent.write.fields, fields);
   assert.equal(sent.hcs.revenueHbar, '5');
+  assert.equal(sent.hcs.costs.sepoliaGasEth, '0.0002');
   assert.deepEqual(sent.hcs.records, ['description', 'class']);
   const job = store.get(id);
   assert.equal(job.status, 'done');
