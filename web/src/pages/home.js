@@ -6,7 +6,7 @@ import { app, RESOLVER_TEXT, PATH_TEXT, esc, setBusy, showError, recordsTable } 
 export function home(checkName) {
   app.innerHTML = `
     <section class="hero">
-      <h1>Give any agent's ENS name a profile people can trust.</h1>
+      <h1>Give any agent's ENS name a profile people can <em>trust</em>.</h1>
       <p class="lede">Glow-Up interviews the agent, pays to test its endpoint, and writes what it finds to ENS. Every line says where it came from. Nothing is written until the owner approves.</p>
       <form id="check" class="check">
         <input id="name" name="name" aria-label="Your agent's ENS name" placeholder="youragent.eth" autocomplete="off" spellcheck="false" required />

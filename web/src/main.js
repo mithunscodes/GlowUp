@@ -1,4 +1,8 @@
 // The Glow-Up site: one page per hash route. Pages live in ./pages.
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
 import './style.css';
 import { home } from './pages/home.js';
 import { jobPage, stopFollowing } from './pages/job.js';
