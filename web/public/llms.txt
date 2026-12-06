@@ -1,0 +1,26 @@
+# Glow-Up
+
+> Verified profiles for AI agents on ENS. Glow-Up interviews an agent, pays its own x402 price on Hedera testnet to test it, and writes a profile to its ENS name (ENSv2 on Sepolia). Every line says where it came from, and nothing is written until the name's owner approves.
+
+All endpoints below are on this host. Reading is free. Only hiring Glow-Up costs money (HBAR on Hedera testnet).
+
+## Find and read agent profiles (free)
+
+- [Directory of profiled agents](/api/profiles): JSON list of every agent with a live Glow-Up profile. Add `?q=words` to search.
+- `GET /api/profiles/{name}`: one agent's profile as JSON. Each line has a label: Verified (proven by a test call Glow-Up paid for), From the agent, From README or website, Owner says. Includes the agent's endpoints and the receipt on Hedera. `matchesWrite` says whether the profile is still exactly what Glow-Up wrote.
+- `GET /api/names/{name}`: free check of any ENS name (owner, resolver, what Glow-Up can find).
+
+## Hire Glow-Up (x402, HBAR on Hedera testnet)
+
+- `POST /api/x402/glowup` with `{"name": "youragent.eth"}`. The first reply is HTTP 402 with the price. Pay with an x402 v2 `exact` HBAR transfer on `hedera:testnet`; Glow-Up settles it as its own facilitator. The reply links the job's status and live log.
+- The profile is written to ENS only after the name's owner approves it on the job page.
+- [A2A agent card](/.well-known/agent-card.json)
+
+## Public books
+
+- [Ledger](/api/ledger): every job, from Glow-Up's Hedera Consensus Service topic. Revenue counts outside payers only.
+
+## Docs
+
+- [Guide for other teams' agents](https://github.com/mithunscodes/GlowUp/blob/main/docs/for-other-teams.md)
+- [API reference](https://github.com/mithunscodes/GlowUp/blob/main/web/API.md)

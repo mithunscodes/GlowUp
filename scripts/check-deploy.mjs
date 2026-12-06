@@ -75,6 +75,13 @@ await check('directory of profiled agents', async () => {
   return profiles.map((x) => x.name).join(', ') || 'empty';
 });
 
+await check('llms.txt for agents', async () => {
+  const r = await get('/llms.txt');
+  must(r.ok, `HTTP ${r.status}`);
+  must(/text\/plain/.test(r.headers.get('content-type') ?? ''), `served as ${r.headers.get('content-type')}`);
+  must((await r.text()).includes('/api/x402/glowup'), 'does not describe the x402 endpoint');
+});
+
 await check('ledger', async () => {
   const r = await get('/api/ledger');
   must(r.ok, `HTTP ${r.status}`);
