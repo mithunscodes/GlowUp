@@ -8,7 +8,7 @@ import { createPublicClient, http as viemHttp } from 'viem';
 import { sepolia } from 'viem/chains';
 import { loadEnv } from './env.js';
 import { settings as readSettings } from './config.js';
-import { makeSiteServer } from './http.js';
+import { makeSiteServer, send } from './http.js';
 import { makeStore } from './store.js';
 import { makeEvents } from './events.js';
 import { makeJobs } from './jobs.js';
@@ -22,6 +22,7 @@ import { makeTestCaller } from './testcall.js';
 import { createApp } from './app.js';
 import { makeLocalFacilitator, makeResourceServer, makeSeller } from './x402-seller.js';
 import { makeX402Route, makePrepare, makeOnPaid } from './agent-routes.js';
+import { makeCardRoute } from './agent-card.js';
 import { freeCheck, runInterview, gatherSources, makeRecordReader, makeSafeFetch } from '../interview/index.js';
 import { READ_KEYS } from '../interview/records.js';
 
@@ -72,7 +73,7 @@ const checkName = async (name) => {
   const { notes, ...check } = await freeCheck({ name, readRecords: readRecordsRaw, safeFetch });
   return check;
 };
-const extraRoutes = [];
+const extraRoutes = [makeCardRoute({ publicUrl, priceHbar: settings.priceHbar, send })];
 if (hasKey && settings.hederaAccountId) {
   try {
     const server402 = await makeResourceServer({ facilitator: makeLocalFacilitator({ accountId: settings.hederaAccountId, privateKey: env.GLOWUP_PRIVATE_KEY }) });
