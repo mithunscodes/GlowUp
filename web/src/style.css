@@ -126,15 +126,25 @@ ul.plain li { margin: 8px 0; line-height: 1.5; }
 .agent-name a:hover { text-decoration: underline; }
 .note { background: var(--glow-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
 
-/* Home: how it works, hidden once a check result is showing. */
-.how { margin-top: 40px; }
+/* Home: how it works, told through the latest real job (a receipt read from the ledger). Hidden once a check result shows. */
+.how { margin-top: 72px; display: grid; grid-template-columns: 1fr 440px; gap: 64px; align-items: start; border-top: 1px solid var(--line); padding-top: 48px; }
 #result:not(:empty) + .how { display: none; }
-.how ol { list-style: none; counter-reset: step; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.how li { counter-increment: step; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.how li::before { content: counter(step); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--glow-soft); color: var(--ink); font-weight: 700; font-size: 13px; margin-bottom: 8px; }
-.how li b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
-@media (max-width: 780px) { .how ol { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 480px) { .how ol { grid-template-columns: 1fr; } }
+.how-words h2 { font-size: clamp(34px, 4vw, 52px); line-height: 1.05; margin: 0 0 18px; }
+.how-words h2 em { color: var(--glow-hi); }
+.how-words p { color: var(--muted); font-size: 17px; line-height: 1.6; max-width: 520px; margin: 0 0 14px; }
+.receipt-live { font-family: var(--mono); font-size: 13px; color: var(--muted); background: linear-gradient(180deg, #121016, #0d0c10); border: 1px solid var(--line); border-radius: 4px 4px 18px 18px; padding: 22px 24px 18px; transform: rotate(-1.2deg); box-shadow: 0 30px 60px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 194, 77, .05); }
+.receipt-live:empty { display: none; }
+.receipt-head { margin: 0 0 14px; text-transform: uppercase; letter-spacing: .14em; font-size: 11px; display: flex; align-items: center; gap: 8px; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); }
+.receipt-name { font-family: var(--serif); font-size: 34px; color: var(--ink); margin: 0; letter-spacing: -.01em; }
+.receipt-when { margin: 4px 0 16px; padding-bottom: 14px; border-bottom: 1px dashed #2e2b35; }
+.receipt-live ol { list-style: none; margin: 0; padding: 0; }
+.receipt-live li { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; color: #c9c4d1; }
+.receipt-live li i { flex: 1; border-bottom: 1px dotted #3a3742; transform: translateY(-3px); }
+.receipt-live li b { color: var(--good); font-weight: 500; }
+.receipt-live li a { color: var(--glow-hi); text-decoration: none; white-space: nowrap; }
+.receipt-foot { display: block; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #2e2b35; color: var(--ink); text-decoration: none; }
+@media (max-width: 860px) { .how { grid-template-columns: 1fr; gap: 32px; } .receipt-live { transform: none; } }
 
 /* Night glow type: big serif headlines, the key word lit in amber. */
 h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; }
@@ -160,3 +170,4 @@ body.intro-on .top .ring { opacity: 0; }
 .intro.leaving .intro-copy { opacity: 0; transform: translateY(20px); }
 .intro.leaving { background: transparent; }
 .intro.gone { opacity: 0; pointer-events: none; }
+.how-words p.fine { font-size: 14px; }

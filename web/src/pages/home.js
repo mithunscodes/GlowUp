@@ -17,19 +17,24 @@ export function home(checkName) {
     </section>
     <section id="result"></section>
     <section class="how" aria-label="How it works">
-      <ol>
-        <li><b>Free check</b>Glow-Up reads the name's records on ENS and checks that its resolver is a genuine ENSv2 one.</li>
-        <li><b>Pay in HBAR</b>On Hedera testnet, from MetaMask, or from another agent over x402.</li>
-        <li><b>Interview</b>It reads the agent's card and pages, then pays the agent's own x402 price for a real test call.</li>
-        <li><b>You approve</b>Every line is checked word for word against its source. Only what you approve is written to your name.</li>
-      </ol>
-      <p class="fine">Every job is posted to a public Hedera topic: see the <a href="#/ledger">ledger</a>, or the <a href="#/agents">agents</a> already profiled.</p>
+      <div class="how-words">
+        <h2>Not a promise. <em>A receipt.</em></h2>
+        <p>Glow-Up checks the name for free. You pay in HBAR. It interviews the agent and pays the agent's own price for a real call. Nothing reaches ENS until you approve it, and every step leaves a public record.</p>
+        <p class="fine">Every job is posted to a public Hedera topic: see the <a href="#/ledger">ledger</a>, or the <a href="#/agents">agents</a> already profiled.</p>
+      </div>
+      <div id="receipt" class="receipt-live" aria-live="polite"></div>
     </section>`;
   // Names whose Glow-Up profile is live on ENS: each links to its profile.
   api.profiles().then(({ profiles }) => {
     const names = profiles.slice(0, 6).map((x) => x.name);
     const el = document.getElementById('recent');
     if (el && names.length) el.innerHTML = `Recently glowed up: ${names.map((n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`).join(' · ')} · <a href="#/agents">all agents</a>`;
+  }).catch(() => {});
+  // The latest job Glow-Up wrote, read from its public ledger: a real receipt, not an illustration.
+  api.ledger().then((l) => {
+    const job = [...(l.jobs ?? [])].reverse().find((j) => j.stage === 'written' && j.links?.length);
+    const el = document.getElementById('receipt');
+    if (el && job) el.innerHTML = receiptHtml(job);
   }).catch(() => {});
   document.getElementById('check').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -121,3 +126,21 @@ async function startJob(info, button) {
 }
 
 let attempt = null;
+
+function receiptHtml(job) {
+  const link = (label) => job.links.find((x) => x.label === label)?.href;
+  const row = (text, href) => `<li><span>${text}</span><i></i>${href ? `<a target="_blank" rel="noopener" href="${esc(href)}">view ↗</a>` : '<b>✓</b>'}</li>`;
+  const when = new Date(job.at);
+  return `
+    <p class="receipt-head"><span class="live-dot"></span>Latest job, read from Hedera</p>
+    <p class="receipt-name">${esc(job.name)}</p>
+    <p class="receipt-when">${esc(when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))} · ${esc(when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }))}${job.via === 'x402' ? ' · hired by an agent over x402' : ''}</p>
+    <ol>
+      ${row('Resolver checked: genuine ENSv2')}
+      ${row('Paid in HBAR on Hedera', link('payment'))}
+      ${Number(job.costsHbar) > 0 ? row(`Paid the agent ${esc(job.costsHbar)} HBAR for a test call`) : ''}
+      ${row('Receipt on the public topic', link('HCS'))}
+      ${row('Profile written to ENS', link('ENS write'))}
+    </ol>
+    <a class="receipt-foot" href="#/profile/${encodeURIComponent(job.name)}">See the profile it wrote →</a>`;
+}
