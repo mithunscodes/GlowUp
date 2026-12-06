@@ -21,6 +21,7 @@ import { readTopic, summarize } from './ledger.js';
 import { makeTestCaller } from './testcall.js';
 import { createApp } from './app.js';
 import { makeRateLimiter } from './ratelimit.js';
+import { cached } from './cache.js';
 import { makeLocalFacilitator, makeResourceServer, makeSeller } from './x402-seller.js';
 import { makeX402Route, makePrepare, makeOnPaid } from './agent-routes.js';
 import { makeCardRoute } from './agent-card.js';
@@ -129,8 +130,14 @@ for (const agent of DEMO_AGENTS) {
 }
 extraRoutes.push(makeDemoRoute({ agents: DEMO_AGENTS, publicUrl, sellers: demoSellers, send, readBody }));
 
+// The free check is cached for 30 s per name; approvals always read the chain fresh.
+const freeInspect = cached((name) => inspect(name));
+const freeRecords = cached((name) => readRecordsRaw(name, READ_KEYS));
+const freeCheckCached = cached((name) => checkName(name));
+
 const app = createApp({
   extraRoutes,
+  freeRoutes: { inspect: freeInspect, readRecords: freeRecords, freeCheck: freeCheckCached },
   limit: makeRateLimiter({ perMinute: Number(env.GLOWUP_RATE_PER_MIN ?? 60), burst: 20 }),
   settings, jobs, events, inspect, ledger,
   writer: ensWriter?.address ?? settings.glowupAddress,
