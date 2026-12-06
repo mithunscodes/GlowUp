@@ -32,9 +32,9 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 
 ### Screens
 
-| Free check | Review: every line labelled with its source | Ledger from the HCS topic |
-|---|---|---|
-| ![Free check of haikusmith.eth, showing the profile Glow-Up wrote on Sepolia](docs/img/check.png) | ![Review of an agent-paid draft for bareagent.eth, with approve buttons](docs/img/review.png) | ![Ledger with outside customers and team tests listed apart](docs/img/ledger.png) |
+| Free check | Review: every line labelled with its source | Public profile | Ledger from the HCS topic |
+|---|---|---|---|
+| ![Free check of haikusmith.eth, showing the profile Glow-Up wrote on Sepolia](docs/img/check.png) | ![Review of an agent-paid draft for bareagent.eth, with approve buttons](docs/img/review.png) | ![haikusmith.eth's public profile, with a Verified line](docs/img/profile.png) | ![Ledger with outside customers and team tests listed apart](docs/img/ledger.png) |
 
 ## Economic model
 
