@@ -20,6 +20,8 @@ import { makeHcs } from './hcs.js';
 import { readTopic, summarize } from './ledger.js';
 import { makeTestCaller } from './testcall.js';
 import { createApp } from './app.js';
+import { makeLocalFacilitator, makeResourceServer, makeSeller } from './x402-seller.js';
+import { makeX402Route, makePrepare, makeOnPaid } from './agent-routes.js';
 import { freeCheck, runInterview, gatherSources, makeRecordReader, makeSafeFetch } from '../interview/index.js';
 import { READ_KEYS } from '../interview/records.js';
 
@@ -65,14 +67,34 @@ async function ledger() {
   return value;
 }
 
+const publicUrl = (env.GLOWUP_PUBLIC_URL ?? `http://localhost:${settings.port}`).replace(/\/$/, '');
+const checkName = async (name) => {
+  const { notes, ...check } = await freeCheck({ name, readRecords: readRecordsRaw, safeFetch });
+  return check;
+};
+const extraRoutes = [];
+if (hasKey && settings.hederaAccountId) {
+  try {
+    const server402 = await makeResourceServer({ facilitator: makeLocalFacilitator({ accountId: settings.hederaAccountId, privateKey: env.GLOWUP_PRIVATE_KEY }) });
+    const seller = makeSeller({
+      server: server402, payTo: settings.hederaAccountId, priceHbar: settings.priceHbar,
+      resource: `${publicUrl}/api/x402/glowup`,
+      description: 'Glow-Up: an evidence-checked ENS profile for your agent (owner approves before anything is written)',
+      prepare: makePrepare({ freeCheck: checkName, publicUrl }),
+      onPaid: makeOnPaid({ jobs, publicUrl }),
+    });
+    extraRoutes.push(makeX402Route({ seller }));
+  } catch (e) {
+    console.error('x402 endpoint is off:', e.message);
+  }
+}
+
 const app = createApp({
+  extraRoutes,
   settings, jobs, events, inspect, ledger,
   writer: ensWriter?.address ?? settings.glowupAddress,
   readRecords: (name) => readRecordsRaw(name, READ_KEYS),
-  freeCheck: async (name) => {
-    const { notes, ...check } = await freeCheck({ name, readRecords: readRecordsRaw, safeFetch });
-    return check;
-  },
+  freeCheck: checkName,
   serveSite: makeSiteServer(path.join(root, 'web', 'dist')),
 });
 
