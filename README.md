@@ -77,6 +77,7 @@ Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test
 ```bash
 npm install
 npm test            # unit and flow tests, no network needed
+npm run lint        # undefined names, unused code
 npm run build       # website -> web/dist
 GLOWUP_ENV=/path/to/.env npm start   # site + API on :8787
 ```
