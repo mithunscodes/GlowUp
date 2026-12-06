@@ -269,3 +269,17 @@ test('a Verified quote cited next to an agent claim does not make the claim Veri
   ] }, sources);
   assert.deepEqual(v.lines.map((l) => l.label), ['From the agent', 'Verified']);
 });
+
+test("Glow-Up's own earlier profile is not used as evidence when it interviews a name again", async () => {
+  const { gatherSources } = await import('../sources.js');
+  const { buildAgentContext } = await import('../profile.js');
+  const old = buildAgentContext({ name: 'h.eth', verified: { description: { text: 'Writes haiku.' }, lines: [{ section: 'does', text: 'Answered a paid test call from Glow-Up.', label: 'Verified' }] }, updated: '2026-12-06', jobRef: 'hcs:0.0.1/2' });
+  const records = { description: 'Writes haiku.', 'agent-context': old, glowup: 'hcs:0.0.1/2', class: 'Agent' };
+  const { sources } = await gatherSources({ name: 'h.eth', readRecords: async () => records, safeFetch: async () => { throw new Error('offline'); } });
+  const rec = sources.find((s) => s.kind === 'records');
+  assert.match(rec.text, /description: Writes haiku\./);
+  assert.doesNotMatch(rec.text, /agent-context|glowup|paid test call/);
+  // Someone else's agent-context (not by Glow-Up) is still the agent's own words.
+  const theirs = await gatherSources({ name: 'h.eth', readRecords: async () => ({ 'agent-context': 'I translate legal documents.' }), safeFetch: async () => { throw new Error('offline'); } });
+  assert.match(theirs.sources.find((s) => s.kind === 'records').text, /translate legal documents/);
+});

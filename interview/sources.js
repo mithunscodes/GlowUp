@@ -3,6 +3,7 @@
 // source states word for word.
 import { sanitize, stripHtml } from './sanitize.js';
 import { READ_KEYS } from './records.js';
+import { parseAgentContext } from './parse-profile.js';
 
 export const LABELS = {
   verified: 'Verified',          // Glow-Up tested it (paid test call)
@@ -123,7 +124,12 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
   }
 
   const records = (await readRecords(name, READ_KEYS).catch((e) => { notes.push(`could not read records: ${e.message}`); return {}; })) ?? {};
-  const recordLines = Object.entries(records).filter(([k, v]) => v && k !== 'avatar' && k !== 'header').map(([k, v]) => `${k}: ${v}`);
+  // Glow-Up's own earlier profile is not evidence about the agent: quoting it
+  // would only repeat Glow-Up. Leave it out, and its job reference too.
+  const ownProfile = parseAgentContext(records['agent-context']) != null;
+  const recordLines = Object.entries(records)
+    .filter(([k, v]) => v && k !== 'avatar' && k !== 'header' && k !== 'glowup' && !(k === 'agent-context' && ownProfile))
+    .map(([k, v]) => `${k}: ${v}`);
   if (recordLines.length) add(sources, { kind: 'records', title: `ENS records on ${name}`, origin: name, raw: recordLines.join('\n') });
 
   // The agent's own card.
