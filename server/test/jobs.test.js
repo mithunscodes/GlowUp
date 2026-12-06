@@ -62,3 +62,69 @@ test('the public view hides answers and payment details', () => {
   assert.deepEqual(view.payment, { payer: '0.0.1', link: 'l' });
   assert.deepEqual(pickAnswers({ what: ' a ', who: '' }), { what: 'a' });
 });
+
+function interviewSetup({ offer = true, testOk = true, result } = {}) {
+  const store = makeStore();
+  const events = makeEvents(store);
+  const calls = {};
+  const deps = {
+    checkPayment: async () => ({ ok: true, payer: '0.0.81234', amountHbar: '5', txHash: HASH, link: 'l' }),
+    gather: async () => ({
+      records: { description: 'haiku bot', 'agent-endpoint[a2a]': 'https://haiku.example.com/a2a' },
+      sources: [{ title: 'Agent card' }],
+      payment: offer ? { endpoint: 'https://haiku.example.com/a2a', offers: [{ network: 'hedera:testnet', asset: '0.0.0', amount: '5000000' }] } : null,
+    }),
+    testCall: async (args) => { calls.test = args; return testOk ? { ok: true, endpoint: args.endpoint, amount: '0.05 HBAR', amountHbar: '0.05', txId: '0.0.1@2.3', reply: 'ok' } : { ok: false, reason: 'no route' }; },
+    runInterview: async (args) => { calls.interview = args; return result ?? { status: 'draft', verified: { lines: [], dropped: [{ text: 'x' }] }, records: { description: 'd' }, sources: [], removedFromSources: [], usage: { input_tokens: 10, output_tokens: 5 }, model: 'm' }; },
+  };
+  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  return { store, jobs, calls };
+}
+
+test('payment starts the interview: test call, draft, log', async () => {
+  const { store, jobs, calls } = interviewSetup();
+  const { id } = jobs.openJob({ name: 'haikusmith.eth' });
+  await jobs.pay(id, { txHash: HASH });
+  await jobs.start(id) ?? new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 10));
+  const job = store.get(id);
+  assert.equal(job.status, 'draft');
+  assert.equal(calls.interview.paidTest.ok, true);
+  assert.equal(job.costs.testCallHbar, '0.05');
+  assert.equal(job.costs.modelTokens, 15);
+  const texts = job.log.map((l) => l.text);
+  assert.ok(texts.includes('Read 2 records on haikusmith.eth'));
+  assert.ok(texts.some((t) => /paid 0.05 HBAR for a test call/.test(t)));
+  assert.ok(texts.includes('1 line cut: no source backs it'));
+});
+
+test('a failed test call is logged and the interview goes on without it', async () => {
+  const { store, jobs, calls } = interviewSetup({ testOk: false });
+  const { id } = jobs.openJob({ name: 'haikusmith.eth' });
+  store.update(id, { status: 'paid' });
+  await jobs.interview(id);
+  assert.equal(calls.interview.paidTest, undefined);
+  assert.ok(store.get(id).log.some((l) => l.kind === 'warn' && /no route/.test(l.text)));
+  assert.equal(store.get(id).status, 'draft');
+});
+
+test('thin names wait for the owner answers, then carry on', async () => {
+  const { store, jobs, calls } = interviewSetup({ offer: false, result: { status: 'needs_answers', questions: [{ id: 'what' }] } });
+  const { id } = jobs.openJob({ name: 'bareagent.eth' });
+  await jobs.interview(id);
+  assert.equal(store.get(id).status, 'needs_answers');
+  await assert.rejects(jobs.answers(id, {}), /at least one/);
+  await jobs.answers(id, { what: 'Answers questions about haiku.' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(calls.interview.ownerAnswers, { what: 'Answers questions about haiku.' });
+});
+
+test('an error fails the job with a readable message', async () => {
+  const { store, jobs } = interviewSetup();
+  const { id } = jobs.openJob({ name: 'haikusmith.eth' });
+  jobs.interview; // eslint quiet
+  const broken = makeJobs({ store, events: makeEvents(store), settings, deps: { gather: async () => { throw new Error('Sepolia timed out'); }, runInterview: async () => ({}) }, now: () => 0 });
+  await broken.interview(id);
+  assert.equal(store.get(id).status, 'failed');
+  assert.equal(store.get(id).error, 'Sepolia timed out');
+});
