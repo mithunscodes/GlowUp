@@ -257,4 +257,14 @@ function renderReceipt(job, body) {
     </div>`;
   document.getElementById('revoke-done')?.addEventListener('click', () => revoke(job.name, '#revoke-out'));
   if (job.status === 'writing') setTimeout(() => jobPage(job.id), 4000);
+  if (job.status === 'done') maybeCelebrate(job);
+}
+
+// The first time a finished job is shown in this browser, play the glow-up moment.
+function maybeCelebrate(job) {
+  const key = `glowup-celebrated-${job.id}`;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const records = job.written ?? job.draft?.records ?? {};
+  import('../celebrate.js').then((m) => m.celebrate({ name: job.name, description: records.description })).catch(() => {});
 }

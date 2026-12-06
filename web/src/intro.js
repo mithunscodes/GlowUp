@@ -191,7 +191,7 @@ export async function showIntro() {
   }, 600);
 }
 
-function auraTexture() {
+export function auraTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
@@ -205,7 +205,7 @@ function auraTexture() {
 }
 
 // A card face drawn on a canvas: blank (just a name) or lit (a profile with sources).
-function cardTexture(card, lit) {
+export function cardTexture(card, lit) {
   const W = 640, H = 400, c = document.createElement('canvas');
   c.width = W * 2; c.height = H * 2;
   const g = c.getContext('2d');

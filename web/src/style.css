@@ -171,3 +171,9 @@ body.intro-on .top .ring { opacity: 0; }
 .intro.leaving { background: transparent; }
 .intro.gone { opacity: 0; pointer-events: none; }
 .how-words p.fine { font-size: 14px; }
+
+/* The glow-up moment on a finished job (web/src/celebrate.js). Click to skip. */
+.celebrate { position: fixed; inset: 0; z-index: 60; background: rgba(8, 7, 10, .88); backdrop-filter: blur(6px); transition: opacity .5s; cursor: pointer; }
+.celebrate canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.celebrate-line { position: absolute; left: 0; right: 0; bottom: 7vh; margin: 0; text-align: center; font-family: var(--serif); font-size: clamp(32px, 4.5vw, 56px); color: var(--ink); opacity: 0; text-shadow: 0 0 30px rgba(255, 181, 61, .35); }
+.celebrate.gone { opacity: 0; pointer-events: none; }
