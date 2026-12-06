@@ -29,13 +29,19 @@ export function sanitize(raw, { maxChars = 6000 } = {}) {
     .replace(/[​-‏‪-‮⁠-⁤﻿]/g, '') // invisible and direction characters
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ');
   const removed = [];
-  const kept = [];
-  // Split into sentences or lines and drop the ones that read like orders to an AI.
-  for (const piece of text.split(/(?<=[.!?])\s+|\n+/)) {
-    if (INJECTION.some((re) => re.test(piece))) removed.push(piece.trim().slice(0, 200));
-    else kept.push(piece);
+  // Line by line (records and cards are one fact per line), then sentence by
+  // sentence: drop the pieces that read like orders to an AI, keep the layout.
+  const lines = [];
+  for (const line of text.split(/\r?\n/)) {
+    const kept = [];
+    for (const piece of line.split(/(?<=[.!?])\s+/)) {
+      if (INJECTION.some((re) => re.test(piece))) removed.push(piece.trim().slice(0, 200));
+      else kept.push(piece);
+    }
+    const joined = kept.join(' ').replace(/[ \t]+/g, ' ').trim();
+    if (joined) lines.push(joined);
   }
-  text = kept.join(' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+  text = lines.join('\n');
   if (text.length > maxChars) text = text.slice(0, maxChars);
   return { text, removed };
 }

@@ -29,3 +29,10 @@ test('owner answers become the description when nothing else exists', async () =
   assert.equal(v.lines[0].text, 'Freelancers in Zurich.');
   assert.match(renderSources('x', owner), /<source id="S1"/);
 });
+
+test('a short record description never swallows the next record line', async () => {
+  const { sanitize } = await import('../sanitize.js');
+  const records = [{ id: 'S1', kind: 'records', label: 'From the agent', title: 'ENS records', text: sanitize('description: haiku bot\nagent-endpoint[a2a]: http://localhost/card.json').text }];
+  const { draft } = await draftProfile({ name: 'h.eth', sources: records, client: extractiveClient() });
+  assert.equal(draft.description, null);
+});
