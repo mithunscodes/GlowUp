@@ -60,11 +60,31 @@ function follow(id) {
   events.onerror = () => { /* the browser reconnects by itself */ };
 }
 
+// A payment MetaMask sent but Glow-Up hasn't confirmed yet (a slow mirror node, a
+// closed tab): check that same payment again rather than paying twice.
+function renderUnpaid(job, body) {
+  const saved = JSON.parse(localStorage.getItem(`glowup:${job.id}`) ?? 'null');
+  if (!saved?.payTx) {
+    body.innerHTML = `<div class="card"><p>This job is waiting for its payment. If you didn't pay yet, <a href="#/">start again from the home page</a>.</p></div>`;
+    return;
+  }
+  body.innerHTML = `<div class="card"><p>Your payment was sent from this browser: <code>${esc(saved.payTx.slice(0, 10))}…</code>. Glow-Up hasn't confirmed it yet.</p>
+    <button id="recheck" class="primary">Check the payment again</button><div id="recheck-out"></div></div>`;
+  document.getElementById('recheck').addEventListener('click', async (e) => {
+    setBusy(e.currentTarget, true, 'Checking the payment on Hedera…');
+    try {
+      await api.pay(job.id, saved.payTx);
+      jobPage(job.id);
+    } catch (err) { showError('#recheck-out', err); setBusy(e.currentTarget, false); }
+  });
+}
+
 function renderBody(job) {
   const body = document.getElementById('job-body');
   if (job.status === 'draft') return renderDraft(job, body);
   if (job.status === 'done' || job.status === 'writing') return renderReceipt(job, body);
   if (job.status === 'needs_answers') return renderQuestions(job, body);
+  if (job.status === 'awaiting_payment') return renderUnpaid(job, body);
   if (job.status === 'failed' && job.payment) {
     body.innerHTML = '<div class="card"><p>Your payment is safe: trying again costs nothing.</p><button id="retry" class="primary">Try again</button><div id="retry-out"></div></div>';
     document.getElementById('retry').addEventListener('click', async (e) => {

@@ -98,6 +98,8 @@ async function startJob(info, button) {
     if (!attempt.txHash) {
       button.textContent = `Confirm ${job.priceHbar} HBAR in MetaMask…`;
       attempt.txHash = await payHbar({ from: attempt.from, to: job.payTo, hbar: job.priceHbar });
+      // Saved before the check, so the job page can check it again after a reload.
+      localStorage.setItem(`glowup:${job.id}`, JSON.stringify({ name: info.name, payer: attempt.from, payTx: attempt.txHash }));
     }
     button.textContent = 'Checking the payment on Hedera…';
     await api.pay(job.id, attempt.txHash);
@@ -106,6 +108,7 @@ async function startJob(info, button) {
     location.hash = `#/job/${job.id}`;
   } catch (err) {
     showError('#pay-error', err);
+    if (attempt?.txHash) document.querySelector('#pay-error')?.insertAdjacentHTML('beforeend', `<p class="muted">Your payment is saved: <a href="#/job/${esc(attempt.job.id)}">its job page</a> can check it again later.</p>`);
     setBusy(button, false, attempt?.txHash ? 'Check the payment again' : undefined);
   }
 }
