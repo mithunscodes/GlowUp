@@ -16,3 +16,10 @@ test('the process environment wins over the file', () => {
 test('required names the missing setting', () => {
   assert.throws(() => required({}, 'HCS_TOPIC_ID'), /Missing HCS_TOPIC_ID/);
 });
+
+test('Windows line endings, empty values, = inside values and no GLOWUP_ENV', () => {
+  assert.deepEqual(parseEnv('A=1\r\nB=\r\nC=a=b=c\r\n'), { A: '1', B: '', C: 'a=b=c' });
+  assert.deepEqual(parseEnv('URL=https://x.io/#frag'), { URL: 'https://x.io/#frag' }, 'a # with no space before it is part of the value');
+  const env = { A: '1' };
+  assert.equal(loadEnv({ path: undefined, env, read: () => { throw new Error('must not read'); } }), env);
+});
