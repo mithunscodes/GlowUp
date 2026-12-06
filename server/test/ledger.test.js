@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readTopic, summarize, decodeMessage } from '../ledger.js';
+
+const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
+const msg = (seq, o) => ({ sequence_number: seq, consensus_timestamp: '1796500257.6', message: enc(o) });
+
+test('reads every page of the topic and skips non-JSON messages', async () => {
+  const pages = {
+    '/api/v1/topics/0.0.9/messages?limit=100&order=asc': { messages: [msg(1, { type: 'opening_balance' }), { sequence_number: 2, message: Buffer.from('hi').toString('base64') }], links: { next: '/p2' } },
+    '/p2': { messages: [msg(3, { type: 'job', name: 'a.eth' })], links: { next: null } },
+  };
+  const out = await readTopic({ mirror: async (p) => pages[p], topicId: '0.0.9' });
+  assert.deepEqual(out.map((m) => m.sequence), [1, 3]);
+  assert.equal(decodeMessage({ message: 'bm9wZQ==' }), null);
+});
+
+test('adds up revenue, costs and margin; team jobs earn nothing', () => {
+  const s = summarize([
+    { type: 'opening_balance', sequence: 1 },
+    { type: 'job', sequence: 2, at: '2026-12-06T01:00:00Z', name: 'fxquoter.eth', payer: '0.0.81234', revenueHbar: '5', costs: { testCallHbar: '0.09', modelUsd: '0.04' }, paymentTx: '0x1' },
+    { type: 'job', sequence: 3, at: '2026-12-06T02:00:00Z', name: 'haikusmith.eth', payer: '0.0.70001', revenueHbar: '5', costs: { testCallHbar: '0.05' } },
+    { type: 'job', sequence: 4, at: '2026-12-06T03:00:00Z', name: 'b.eth', payer: '0.0.81234', revenueHbar: '5', costs: {} },
+  ], { topicId: '0.0.9', team: ['0.0.70001'] });
+  assert.equal(s.revenueHbar, '10');
+  assert.equal(s.costsHbar, '0.14');
+  assert.equal(s.marginHbar, '9.86');
+  assert.equal(s.outsidePayers, 1);
+  assert.equal(s.jobs[0].name, 'b.eth', 'newest first');
+  assert.equal(s.jobs.find((j) => j.name === 'haikusmith.eth').team, true);
+  assert.equal(s.jobs.find((j) => j.name === 'fxquoter.eth').links[0].label, 'payment');
+  assert.equal(s.modelUsd, '0.04');
+});
+
+test('a loss shows as a negative margin', () => {
+  const s = summarize([{ type: 'job', sequence: 2, payer: '0.0.1', team: true, revenueHbar: '5', costs: { testCallHbar: '0.5' } }], { topicId: '0.0.9' });
+  assert.equal(s.marginHbar, '-0.5');
+});
