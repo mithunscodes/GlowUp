@@ -57,8 +57,15 @@ function home() {
         <button type="submit">Check it free</button>
       </form>
       <div id="check-error"></div>
+      <p id="recent" class="fine"></p>
     </section>
     <section id="result"></section>`;
+  // Names Glow-Up has written, from the public ledger: each links to its profile.
+  api.ledger().then((l) => {
+    const names = [...new Set((l.jobs ?? []).filter((j) => j.stage === 'written').map((j) => j.name))].slice(0, 6);
+    const el = document.getElementById('recent');
+    if (el && names.length) el.innerHTML = `Recently glowed up: ${names.map((n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`).join(' · ')}`;
+  }).catch(() => {});
   document.getElementById('check').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('name').value.trim().toLowerCase();
@@ -362,7 +369,7 @@ function renderReceipt(job, body) {
 function ledgerRows(jobs) {
   if (!jobs.length) return '<p class="muted">None yet.</p>';
   return `<table><thead><tr><th>When</th><th>Name</th><th>Paid by</th><th>Status</th><th>Earned</th><th>Spent</th><th>Proof</th></tr></thead>
-    <tbody>${jobs.map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${esc(j.name)}</td><td>${esc(j.payer)}${j.via === 'x402' ? ' <span class="chip">agent, over x402</span>' : ''}</td><td>${({ drafted: 'Drafted, owner has not approved', approved: 'Approved, owner sends the write' })[j.stage] ?? 'Written to ENS'}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
+    <tbody>${jobs.map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${j.stage === 'written' ? `<a href="#/profile/${encodeURIComponent(j.name)}">${esc(j.name)}</a>` : esc(j.name)}</td><td>${esc(j.payer)}${j.via === 'x402' ? ' <span class="chip">agent, over x402</span>' : ''}</td><td>${({ drafted: 'Drafted, owner has not approved', approved: 'Approved, owner sends the write' })[j.stage] ?? 'Written to ENS'}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
 }
 
 async function ledger() {
