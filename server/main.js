@@ -1,6 +1,7 @@
 // Builds the Glow-Up server from settings, without listening, so tests can boot it.
 // server/index.js loads the environment and calls this.
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,7 +145,7 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   // What this instance can do, for uptime checks and the deploy script. No secrets.
   const health = {
-    version, takingJobs: hasKey, hcs: !!hcs, testCalls: !!testCall, model: !modelClient,
+    version, commit: env.GLOWUP_COMMIT || gitCommit(root), takingJobs: hasKey, hcs: !!hcs, testCalls: !!testCall, model: !modelClient,
     // Read on every request: receipts waiting to be posted to the HCS topic.
     get receiptsPending() { return store.all().filter((j) => j.receiptPending).length; },
   };
@@ -176,4 +177,13 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   if (modelClient) modes.push('drafting without a model: no ANTHROPIC_API_KEY');
   const close = () => { clearInterval(sweeper); clearInterval(receipts); store.flush(); hcs?.close(); };
   return { server, settings, store, close, describe: modes.join(', ') };
+}
+
+// The commit this instance runs, so a deploy can be checked against the repo. Null outside git.
+function gitCommit(cwd) {
+  try {
+    return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).toString().trim() || null;
+  } catch {
+    return null;
+  }
 }

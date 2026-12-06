@@ -2,6 +2,8 @@
 //   node scripts/check-deploy.mjs https://your-host.sslip.io
 // Checks: health, security headers, the site, the agent card, the x402 402 reply,
 // a free check on haikusmith.eth, the ledger, and the demo agents' cards.
+import { execFileSync } from 'node:child_process';
+
 const base = (process.argv[2] ?? 'http://localhost:8787').replace(/\/$/, '');
 let failed = 0;
 
@@ -23,7 +25,9 @@ await check('health', async () => {
   const h = await r.json();
   must(h.ok, 'not ok');
   must(h.takingJobs, 'not taking jobs: is GLOWUP_PRIVATE_KEY set?');
-  return `v${h.version}, hcs ${h.hcs ? 'on' : 'OFF'}, test calls ${h.testCalls ? 'on' : 'OFF'}, model ${h.model ? 'on' : 'off (quoting sources)'}${h.receiptsPending ? `, ${h.receiptsPending} receipt(s) waiting for HCS` : ''}`;
+  const local = localCommit();
+  const commit = h.commit ? `commit ${h.commit}${local && local !== h.commit ? ` (this checkout is at ${local}: redeploy?)` : ''}, ` : '';
+  return `v${h.version}, ${commit}hcs ${h.hcs ? 'on' : 'OFF'}, test calls ${h.testCalls ? 'on' : 'OFF'}, model ${h.model ? 'on' : 'off (quoting sources)'}${h.receiptsPending ? `, ${h.receiptsPending} receipt(s) waiting for HCS` : ''}`;
 });
 
 await check('site and security headers', async () => {
@@ -102,3 +106,7 @@ for (const slug of ['haikusmith', 'fxquoter']) {
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);
+
+function localCommit() {
+  try { return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return null; }
+}
