@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeStore } from '../store.js';
 import { makeEvents } from '../events.js';
-import { makeJobs, publicJob, pickAnswers } from '../jobs.js';
+import { makeJobs, publicJob, pickAnswers, priceText } from '../jobs.js';
 
 const settings = { glowupAddress: '0x7a7F6Ad614c092D8573073035A2f8C6Ad312Ca73', hederaAccountId: '0.0.11750918', priceHbar: '5', team: ['0.0.70001'] };
 const HASH = '0x' + 'cd'.repeat(32);
@@ -206,4 +206,9 @@ test('an extractive draft says so in the log', async () => {
   await jobs.interview(id);
   assert.equal(store.get(id).extractive, true);
   assert.match(store.get(id).log.at(-1).text, /no model on this server/);
+});
+
+test('prices read in HBAR when they are HBAR', () => {
+  assert.equal(priceText({ asset: '0.0.0', network: 'hedera:testnet', amount: '5000000' }), '0.05 HBAR (Hedera testnet)');
+  assert.equal(priceText({ asset: '0x036C', network: 'eip155:84532', amount: '10000' }), '10000 of 0x036C on eip155:84532');
 });

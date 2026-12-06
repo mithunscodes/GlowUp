@@ -6,7 +6,7 @@ import { formatEther } from 'viem';
 import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
 import { jobReceipt } from './hcs.js';
-import { hashscanTx } from './hedera.js';
+import { hashscanTx, tinybarToHbar } from './hedera.js';
 
 const NAME_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/i;
 
@@ -112,7 +112,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       let paidTest;
       const offer = found.payment?.offers?.[0];
       if (offer && testCall) {
-        log({ text: `Its endpoint asks ${offer.amount} of ${offer.asset} on ${offer.network} per call over x402` });
+        log({ text: `Its endpoint asks ${priceText(offer)} per call over x402` });
         const t = await testCall({ endpoint: found.payment.endpoint, offer });
         if (t.ok) {
           paidTest = t;
@@ -211,6 +211,13 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
   }
 
   return { mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+}
+
+export function priceText(offer) {
+  if (offer.asset === '0.0.0' && /^hedera:/.test(offer.network) && /^\d+$/.test(String(offer.amount))) {
+    return `${tinybarToHbar(BigInt(offer.amount))} HBAR${offer.network === 'hedera:testnet' ? ' (Hedera testnet)' : ''}`;
+  }
+  return `${offer.amount} of ${offer.asset} on ${offer.network}`;
 }
 
 export function pickAnswers(a) {
