@@ -13,15 +13,15 @@ const jobs = new Map();
 const sources = [
   { id: 'S1', kind: 'records', label: 'From the agent', title: 'ENS records on haikusmith.eth', origin: 'haikusmith.eth', text: 'description: haiku bot\nagent-endpoint[a2a]: https://haiku.example.com/a2a' },
   { id: 'S2', kind: 'agent', label: 'From the agent', title: 'Agent card', origin: 'https://haiku.example.com/.well-known/agent-card.json', text: 'Name: Haiku Smith\nDescription: Writes a haiku about any topic you send it.\nSkill: Write haiku - Turns a topic into a 5-7-5 haiku.' },
-  { id: 'S3', kind: 'agent', label: 'From the agent', title: 'Price from its payment reply', origin: 'https://haiku.example.com/a2a', text: 'Paid over x402: the endpoint answers with HTTP 402 and these payment terms.\nPrice: 5000000 of asset 0.0.0 on hedera:testnet (0.05 HBAR), scheme exact. Service: One haiku' },
-  { id: 'S4', kind: 'verified', label: 'Verified', title: 'Glow-Up paid test call', origin: 'https://haiku.example.com/a2a', text: 'Glow-Up paid 0.05 HBAR to https://haiku.example.com/a2a and got a working reply.' },
+  { id: 'S3', kind: 'agent', label: 'From the agent', title: 'Price from its payment reply', origin: 'https://haiku.example.com/a2a', text: 'Paid over x402: ask it for work and it replies with its price.\nPrice: 0.05 HBAR per request, paid on Hedera testnet. Service: One haiku' },
+  { id: 'S4', kind: 'verified', label: 'Verified', title: 'Glow-Up paid test call', origin: 'https://haiku.example.com/a2a', text: 'Glow-Up paid 0.05 HBAR for a test call and got a working reply.' },
 ];
 const draft = {
   description: { text: 'Writes a haiku about any topic you send it.', evidence: [{ source: 'S2', quote: 'Writes a haiku about any topic you send it.' }] },
   lines: [
     { section: 'does', text: 'Answered a paid test call from Glow-Up with a working haiku.', evidence: [{ source: 'S4', quote: 'got a working reply' }] },
     { section: 'skills', text: 'Turns a topic into a 5-7-5 haiku.', evidence: [{ source: 'S2', quote: 'Turns a topic into a 5-7-5 haiku.' }] },
-    { section: 'price', text: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', evidence: [{ source: 'S3', quote: '(0.05 HBAR)' }, { source: 'S3', quote: 'Paid over x402' }] },
+    { section: 'price', text: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', evidence: [{ source: 'S3', quote: '0.05 HBAR per request' }, { source: 'S3', quote: 'Paid over x402' }] },
     { section: 'for', text: 'Loved by 10,000 poets.', evidence: [{ source: 'S2', quote: 'Haiku Smith' }] },
   ],
   missing: ['refund policy', 'rate limits'],

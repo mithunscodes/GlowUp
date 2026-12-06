@@ -28,8 +28,10 @@ Rules:
 - Every line and the description need evidence: the source id and a quote copied word for word from that source (keep each quote under 200 characters, no ellipses, no edits).
 - Any number, price or link you write must appear in one of your quotes.
 - Cite only the sources a line really rests on. A line is labelled by the weakest source it cites, so don't add a "Verified" quote to a claim the agent makes about itself.
-- Plain, specific words. No hype ("revolutionary", "best-in-class") unless quoting.
-- description: one or two sentences, at most 280 characters.
+- Write it like a real profile that a person would enjoy reading: warm, plain, specific words. No hype ("revolutionary", "best-in-class") unless quoting.
+- Prices in plain words, as the source states them, for example "0.02 HBAR per request". Never raw base units, token or asset ids.
+- Leave out hosting and infrastructure trivia: URLs, paths, hosts, ports, network or chain ids, versions, payment schemes. The agent's links are shown next to the profile already.
+- description: a warm bio of two sentences in the third person (what it does, then why someone would hire it), at most 280 characters.
 - lines: at most 10, each at most 160 characters. Sections: does (what it does), for (who it is for), skills (specific abilities), price, hire (how to call or pay it), limits (what it can't do).`;
 
 export function renderSources(name, sources) {

@@ -5,9 +5,9 @@ import { verifyDraft } from '../verify.js';
 import { extractiveClient } from '../extractive.js';
 
 const sources = [
-  { id: 'S1', kind: 'verified', label: 'Verified', title: 'Glow-Up paid test call', text: 'Glow-Up paid 0.05 HBAR to https://h.example/a2a and got a working reply.' },
+  { id: 'S1', kind: 'verified', label: 'Verified', title: 'Glow-Up paid test call', text: 'Glow-Up paid 0.05 HBAR for a test call and got a working reply.' },
   { id: 'S2', kind: 'agent', label: 'From the agent', title: 'Agent card', text: 'Name: Haiku Smith\nDescription: Writes a three-line haiku about any topic you send it.\nSkill: Write haiku - Turns a topic into a three-line haiku.' },
-  { id: 'S3', kind: 'agent', label: 'From the agent', title: 'Price from its payment reply', text: 'Paid over x402: the endpoint answers with HTTP 402 and these payment terms.\nPrice: 5000000 of asset 0.0.0 on hedera:testnet (0.05 HBAR), scheme exact.' },
+  { id: 'S3', kind: 'agent', label: 'From the agent', title: 'Price from its payment reply', text: 'Paid over x402: ask it for work and it replies with its price.\nPrice: 0.05 HBAR per request, paid on Hedera testnet.' },
 ];
 
 test('every extractive line survives the evidence check', async () => {
@@ -15,9 +15,9 @@ test('every extractive line survives the evidence check', async () => {
   assert.equal(model, 'extractive (no model)');
   const v = verifyDraft(draft, sources);
   assert.equal(v.dropped.length, 0, JSON.stringify(v.dropped));
-  assert.equal(v.description.text, 'Writes a three-line haiku about any topic you send it.');
+  assert.equal(v.description.text, 'Writes a three-line haiku about any topic you send it. It turns a topic into a three-line haiku.');
   assert.deepEqual(v.lines.map((l) => l.section).sort(), ['does', 'price', 'skills']);
-  assert.equal(v.lines.find((l) => l.section === 'price').text, 'Costs 0.05 HBAR per call, paid over x402.');
+  assert.equal(v.lines.find((l) => l.section === 'price').text, '0.05 HBAR per request, paid over x402.');
   assert.equal(v.lines.find((l) => l.section === 'does').label, 'Verified');
 });
 

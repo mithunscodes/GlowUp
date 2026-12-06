@@ -89,16 +89,41 @@ test('reads the price from an x402 reply, v2 header and v1 body', () => {
   assert.match(cardToText(card), /Skill: Write haiku/);
 });
 
+test('prices read as money, with no base units, asset or network ids', async () => {
+  const { priceToText, plainPrice } = await import('../sources.js');
+  const text = priceToText([{ scheme: 'exact', network: 'hedera:testnet', amount: '2000000', asset: '0.0.0', description: 'An HBAR quote' }]);
+  assert.equal(text, 'Price: 0.02 HBAR per request, paid on Hedera testnet. Service: An HBAR quote');
+  assert.doesNotMatch(text, /2000000|0\.0\.0|hedera:|exact/);
+  assert.equal(plainPrice({ network: 'hedera:mainnet', asset: '0.0.0', amount: '3' }), '0.00000003 HBAR');
+  assert.equal(plainPrice({ network: 'hedera:mainnet', asset: '0.0.456858', amount: '1500000' }), '1.5 USDC');
+  assert.equal(plainPrice({ network: 'hedera:testnet', asset: '0.0.9999', amount: '5' }), null, 'an unknown token has no plain price');
+  assert.equal(priceToText([{ network: 'eip155:1', asset: '0xabc', amount: '5' }]), '');
+});
+
+test('the payment reply source quotes the plain price, not the endpoint', async () => {
+  const { gatherSources } = await import('../sources.js');
+  const header = Buffer.from(JSON.stringify({ x402Version: 2, accepts: [{ scheme: 'exact', network: 'hedera:testnet', amount: '2000000', asset: '0.0.0', payTo: '0.0.1' }] })).toString('base64');
+  const safeFetch = async (url) => (url.endsWith('/a2a')
+    ? { status: 402, url, text: '', headers: new Headers({ 'payment-required': header }) }
+    : { status: 404, url, text: '', headers: new Headers() });
+  const { sources, payment } = await gatherSources({ name: 'fx.eth', readRecords: async () => ({ 'agent-endpoint[web]': 'https://fx.example/demo/fx/a2a' }), safeFetch });
+  const price = sources.find((s) => s.title === 'Price from its payment reply');
+  assert.match(price.text, /Price: 0\.02 HBAR per request, paid on Hedera testnet\./);
+  assert.doesNotMatch(price.text, /fx\.example|\/demo\/|2000000/);
+  assert.equal(price.origin, 'https://fx.example/demo/fx/a2a');
+  assert.equal(payment.offers[0].amount, '2000000', 'the paid test call still gets the exact amount');
+});
+
 test('verify keeps quoted facts and drops invented ones', () => {
   const sources = [
-    { id: 'S1', kind: 'agent', label: 'From the agent', text: 'Description: Writes a haiku about any topic you send it.\nPrice: 5000000 of asset 0.0.0 on hedera:testnet (0.05 HBAR)' },
+    { id: 'S1', kind: 'agent', label: 'From the agent', text: 'Description: Writes a haiku about any topic you send it.\nPrice: 0.05 HBAR per request, paid on Hedera testnet.' },
     { id: 'S2', kind: 'owner', label: 'Owner says', text: 'Who it is for: poets and greeting card makers' },
   ];
   const draft = {
     description: { text: 'Writes a haiku about any topic.', evidence: [{ source: 'S1', quote: 'Writes a haiku about any topic you send it.' }] },
     lines: [
-      { section: 'price', text: 'Costs 0.05 HBAR per haiku.', evidence: [{ source: 'S1', quote: '(0.05 HBAR)' }] },
-      { section: 'price', text: 'Costs 1 HBAR per haiku.', evidence: [{ source: 'S1', quote: '(0.05 HBAR)' }] },
+      { section: 'price', text: 'Costs 0.05 HBAR per haiku.', evidence: [{ source: 'S1', quote: '0.05 HBAR per request' }] },
+      { section: 'price', text: 'Costs 1 HBAR per haiku.', evidence: [{ source: 'S1', quote: '0.05 HBAR per request' }] },
       { section: 'for', text: 'Used by 10,000 poets.', evidence: [{ source: 'S2', quote: 'poets and greeting card makers' }] },
       { section: 'for', text: 'For poets and greeting card makers.', evidence: [{ source: 'S2', quote: 'poets and greeting card makers' }] },
       { section: 'hire', text: 'Hire it at haiku.example.com.', evidence: [{ source: 'S2', quote: 'poets and greeting card makers' }] },
@@ -128,7 +153,7 @@ test('full interview with fake chain, web and model', async () => {
   const draft = {
     description: { text: 'Writes a haiku about any topic you send it.', evidence: [{ source: 'S2', quote: 'Writes a haiku about any topic you send it.' }] },
     lines: [
-      { section: 'price', text: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', evidence: [{ source: 'S3', quote: '(0.05 HBAR)' }, { source: 'S3', quote: 'x402' }] },
+      { section: 'price', text: 'One haiku costs 0.05 HBAR, paid over x402 on Hedera testnet.', evidence: [{ source: 'S3', quote: '0.05 HBAR per request' }, { source: 'S3', quote: 'x402' }] },
       { section: 'skills', text: 'Turns a topic into a 5-7-5 haiku.', evidence: [{ source: 'S2', quote: 'Turns a topic into a 5-7-5 haiku.' }] },
     ],
     missing: [],
@@ -254,6 +279,7 @@ test("the agent's reply to the paid test call can't back a Verified line", async
   const verified = sources.find((s) => s.kind === 'verified');
   const reply = sources.find((s) => s.title === "Its reply to Glow-Up's test call");
   assert.match(verified.text, /got a working reply/);
+  assert.doesNotMatch(verified.text, /h\.example/, 'no endpoint in the profile source');
   assert.doesNotMatch(verified.text, /Certified/);
   assert.equal(reply.label, 'From the agent');
   assert.match(reply.text, /Certified by ENS/);
@@ -262,7 +288,7 @@ test("the agent's reply to the paid test call can't back a Verified line", async
 test('a Verified quote cited next to an agent claim does not make the claim Verified', async () => {
   const { verifyDraft } = await import('../verify.js');
   const sources = [
-    { id: 'S1', kind: 'verified', label: 'Verified', text: 'Glow-Up paid 0.05 HBAR to https://h.example/a2a and got a working reply.' },
+    { id: 'S1', kind: 'verified', label: 'Verified', text: 'Glow-Up paid 0.05 HBAR for a test call and got a working reply.' },
     { id: 'S2', kind: 'agent', label: 'From the agent', text: 'Writes perfect haiku in any language.' },
   ];
   const v = verifyDraft({ lines: [

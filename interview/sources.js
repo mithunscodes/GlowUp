@@ -1,6 +1,7 @@
 // Gather what is known about an agent, most reliable source first.
 // Every source gets an id and a label; the draft may only use facts that a
 // source states word for word.
+import { formatUnits } from 'viem';
 import { sanitize, stripHtml } from './sanitize.js';
 import { READ_KEYS } from './records.js';
 import { parseAgentContext } from './parse-profile.js';
@@ -62,11 +63,29 @@ export function parse402(res) {
   }));
 }
 
+// Known tokens, so a price reads as money rather than base units of an asset id.
+const TOKENS = {
+  'hedera:testnet': { '0.0.0': ['HBAR', 8], '0.0.429274': ['USDC', 6] },
+  'hedera:mainnet': { '0.0.0': ['HBAR', 8], '0.0.456858': ['USDC', 6] },
+};
+const NETWORKS = { 'hedera:testnet': 'Hedera testnet', 'hedera:mainnet': 'Hedera' };
+
+// One offer's price in plain words, such as "0.02 HBAR", or null if the token is unknown.
+export function plainPrice(offer) {
+  const token = TOKENS[offer?.network]?.[offer?.asset];
+  if (!token || !/^\d+$/.test(String(offer.amount ?? ''))) return null;
+  return `${formatUnits(BigInt(offer.amount), token[1])} ${token[0]}`;
+}
+
+// Written the way a profile would say it, so a line can quote the price word for word:
+// "Price: 0.02 HBAR per request, paid on Hedera testnet." No base units, asset or network ids.
 export function priceToText(offers) {
   return offers.map((o) => {
-    const hbar = o.asset === '0.0.0' && /^\d+$/.test(String(o.amount)) ? ` (${Number(o.amount) / 1e8} HBAR)` : '';
-    return `Price: ${o.amount} of asset ${o.asset} on ${o.network}${hbar}, scheme ${o.scheme}${o.description ? `. Service: ${o.description}` : ''}`;
-  }).join('\n');
+    const price = plainPrice(o);
+    if (!price) return '';
+    const where = NETWORKS[o.network] ? `, paid on ${NETWORKS[o.network]}` : '';
+    return `Price: ${price} per request${where}.${o.description ? ` Service: ${o.description}` : ''}`;
+  }).filter(Boolean).join('\n');
 }
 
 function githubReadme(value) {
@@ -109,7 +128,7 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
       // Only what Glow-Up saw for itself. The agent wrote its reply, so the
       // reply is a separate source below and can never back a Verified line.
       raw: [
-        `Glow-Up paid ${paidTest.amount ?? 'the posted price'} to ${paidTest.endpoint} and got a working reply.`,
+        `Glow-Up paid ${paidTest.amount ?? 'the posted price'} for a test call and got a working reply.`,
         paidTest.txId ? `Payment transaction: ${paidTest.txId}` : '',
       ].filter(Boolean).join('\n'),
     });
@@ -162,7 +181,9 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
       const offers = parse402(res);
       if (offers) {
         payment = { endpoint: url, offers };
-        add(sources, { kind: 'agent', title: 'Price from its payment reply', origin: url, raw: `Endpoint: ${url}\nPaid over x402: the endpoint answers with HTTP 402 and these payment terms.\n${priceToText(offers)}` });
+        // The endpoint itself stays in `origin`: hosting details don't belong in a profile.
+        const price = priceToText(offers);
+        add(sources, { kind: 'agent', title: 'Price from its payment reply', origin: url, raw: `Paid over x402: ask it for work and it replies with its price.${price ? `\n${price}` : ''}` });
         break;
       }
     } catch (e) {
