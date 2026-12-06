@@ -20,11 +20,30 @@ export function makeRateLimiter({ perMinute = 30, burst = 10, now = () => Date.n
   };
 }
 
-// Behind a reverse proxy (Caddy), the client is the first X-Forwarded-For hop.
+import net from 'node:net';
+
+// Behind our one reverse proxy (Caddy), the client is the LAST X-Forwarded-For
+// hop: Caddy adds it, while anything before it could have come from the client.
 export function clientKey(req, trustProxy) {
+  let ip = req.socket?.remoteAddress ?? '';
   if (trustProxy) {
-    const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
-    if (fwd) return fwd;
+    const hops = String(req.headers['x-forwarded-for'] ?? '').split(',').map((h) => h.trim()).filter(Boolean);
+    if (hops.length) ip = hops[hops.length - 1];
   }
-  return req.socket?.remoteAddress ?? 'unknown';
+  return bucketFor(ip) || 'unknown';
+}
+
+// One bucket per IPv4 address, and per /64 for IPv6: one machine usually has a
+// whole /64, so counting single IPv6 addresses would let it rotate past the limit.
+export function bucketFor(ip) {
+  const s = String(ip).replace(/^\[|\]$/g, '').split('%')[0];
+  const mapped = s.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return mapped[1];
+  if (net.isIPv4(s)) return s;
+  if (!net.isIPv6(s)) return s;
+  const [head, tail = ''] = s.includes('::') ? s.split('::') : [s, null];
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const words = tail === null ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
+  return `${words.slice(0, 4).map((w) => parseInt(w, 16).toString(16)).join(':')}::/64`;
 }
