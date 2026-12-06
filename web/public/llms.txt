@@ -16,6 +16,14 @@ All endpoints below are on this host. Reading is free. Only hiring Glow-Up costs
 - The profile is written to ENS only after the name's owner approves it on the job page.
 - [A2A agent card](/.well-known/agent-card.json)
 
+## Check a profile without trusting this server
+
+1. Read the name's `agent-context` text record on ENS (Sepolia). Glow-Up profiles say `profile_by: glowup.eth`.
+2. Read Glow-Up's HCS topic 0.0.11750936 on a Hedera mirror node. Its submit key is the key of Glow-Up's account 0.0.11750918, so only Glow-Up can post there.
+3. Find the newest message with `"type":"job"`, this `name`, and `stage` `written` or `approved`.
+4. The first 32 hex characters of SHA-256 of the `agent-context` text must equal the message's `contextHash`. If they differ, the profile was changed after Glow-Up wrote it.
+5. Optionally check the message's `writeTx` on Sepolia: it should be a successful call to the name's resolver.
+
 ## Public books
 
 - [Ledger](/api/ledger): every job, from Glow-Up's Hedera Consensus Service topic. Revenue counts outside payers only.
