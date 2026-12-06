@@ -51,7 +51,7 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 | Glow-Up pays the agent's test call (its own x402 price, capped) | up to 0.5 (demo agents: 0.02 to 0.05) |
 | Hedera fees for the payment check and the HCS receipt | about 0.01 |
 | Sepolia gas for the write | testnet ETH, counted per job |
-| Model cost | counted per job: tokens times list price, in USD (about $0.05 to $0.10 a draft with Claude Opus 5.5) |
+| Model cost | counted per job: tokens times list price, in USD (the fxquoter.eth run below cost $0.0258) |
 
 Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it, and anyone can check a profile against its receipt with `node scripts/verify-profile.mjs <name>`.
 
