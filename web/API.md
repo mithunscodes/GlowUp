@@ -51,9 +51,9 @@ Check on the mirror node: sent to Glow-Up, value ≥ price, hash not used before
 
 ## Ledger
 `GET /api/ledger` → `{ revenueHbar, costsHbar, marginHbar, modelUsd, outsidePayers, outsideJobs, teamJobs, agentJobs, topicLink,
-  jobs: [{ at, name, payer, team: bool, stage: 'drafted'|'written', via: 'web'|'x402', revenueHbar, costsHbar, modelUsd, sepoliaGasEth, links: [{ label, href }] }] }`
+  jobs: [{ at, name, payer, team: bool, stage: 'drafted'|'approved'|'written', via: 'web'|'x402', revenueHbar, costsHbar, modelUsd, sepoliaGasEth, links: [{ label, href }] }] }`
 
-Every number comes from receipts on the HCS topic. A job posts a `drafted` receipt once it is paid and interviewed, and a `written` one after the owner approves; the ledger keeps the latest per job, so each job counts once. Team payers (`GLOWUP_TEAM_PAYERS`) earn nothing and are listed apart. Cached for 15 s.
+Every number comes from receipts on the HCS topic. A job posts a `drafted` receipt once it is paid and interviewed, and a `written` one once Glow-Up writes it (`approved` when the owner sends the write themselves); the ledger keeps the latest per job, so each job counts once. Team payers (`GLOWUP_TEAM_PAYERS`) earn nothing and are listed apart. Cached for 15 s.
 
 Errors: `400` bad name or path, `403` bad approval signature, `409` wrong job state, `413` body over 256 KB, `429` too many requests or live logs (see `retry-after`), `503` not set up for payments or too many unpaid jobs open.
 
