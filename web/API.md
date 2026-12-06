@@ -62,6 +62,8 @@ Errors: `400` bad name or path, `403` bad approval signature, `409` wrong job st
 ## For agents (no website)
 `POST /api/x402/glowup` body `{ name, answers? }`. Without a payment it answers **402** with the price in the `PAYMENT-REQUIRED` header (x402 v2, `exact` scheme, `hedera:testnet`, asset `0.0.0`, amount in tinybars). Send the signed payment in `PAYMENT-SIGNATURE` and it answers 200 `{ jobId, status, events, approve, note }`, with `PAYMENT-RESPONSE` carrying the settlement. A name with too little public information gets **422** with the three questions, before any money is asked for. `GET` on the same path returns the same 402, for tools that probe with GET.
 
+`GET /api/profiles/:name` (free): a Glow-Up profile read live from ENS, as data → `{ name, class, receipt, profile: { name, price?, how_to_hire?, updated, description, verified, lines: [{ section, text, label }] } }`. `404` when the name has no Glow-Up profile. For agents choosing whom to hire.
+
 `GET /.well-known/agent-card.json`: Glow-Up's A2A card.
 
 `GET /demo/{haikusmith|fxquoter}/.well-known/agent-card.json` and `POST /demo/{…}/a2a`: the two demo agents, each paid over x402 to its own Hedera account.

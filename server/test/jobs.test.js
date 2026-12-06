@@ -364,3 +364,13 @@ test('a failed paid job can be tried again, up to 3 times, without paying again'
   const unpaid = store.create({ name: 'b.eth', status: 'failed', log: [] });
   assert.throws(() => jobs.retry(unpaid.id), /never paid/);
 });
+
+test('latestReceipt finds the newest written job for a name', () => {
+  const store = makeStore();
+  const jobs = makeJobs({ store, events: makeEvents(store), settings, deps: {} });
+  store.create({ name: 'a.eth', status: 'done', createdAt: 1, hcs: { link: 'old' } });
+  store.create({ name: 'a.eth', status: 'done', createdAt: 2, hcs: { link: 'new' } });
+  store.create({ name: 'a.eth', status: 'draft', createdAt: 3, hcsDrafted: { link: 'draft' } });
+  assert.equal(jobs.latestReceipt('a.eth'), 'new');
+  assert.equal(jobs.latestReceipt('b.eth'), null);
+});

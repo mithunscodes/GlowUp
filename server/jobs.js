@@ -291,7 +291,13 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return n;
   }
 
-  return { retry, recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+  // The newest receipt Glow-Up posted for a name it wrote, for the profiles route.
+  function latestReceipt(name) {
+    const done = store.all().filter((j) => j.name === name && j.status === 'done' && j.hcs?.link);
+    return done.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]?.hcs.link ?? null;
+  }
+
+  return { latestReceipt, retry, recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function priceText(offer) {

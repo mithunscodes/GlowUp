@@ -26,6 +26,12 @@ export function glowupCard({ publicUrl, priceHbar }) {
         description: `GET ${publicUrl}/api/names/{name}: who owns it, its resolver, what Glow-Up can find, and whether Glow-Up can write to it.`,
         tags: ['ens', 'free'],
       },
+      {
+        id: 'read-profile',
+        name: 'Read a Glow-Up profile as data',
+        description: `GET ${publicUrl}/api/profiles/{name}: the agent's Glow-Up profile from ENS as JSON, each line with where it came from (Verified, From the agent, From README or website, Owner says), plus its receipt on Hedera. Free.`,
+        tags: ['ens', 'agents', 'discovery', 'free'],
+      },
     ],
     payment: { protocol: 'x402', network: 'hedera:testnet', asset: '0.0.0', priceHbar },
   };

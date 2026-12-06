@@ -5,6 +5,8 @@ import { FINISHED } from './events.js';
 import { grantTx, revokeTx } from './ens-tx.js';
 import { clientKey } from './ratelimit.js';
 import { cleanName } from './names.js';
+import { parseAgentContext } from '../interview/parse-profile.js';
+import { HEDERA } from './config.js';
 
 export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {}, missingRoles }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
@@ -34,6 +36,19 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       if (!name) throw new HttpError(400, 'Give an ENS name ending in .eth');
       const [info, records, check] = await Promise.all([free.inspect(name), free.readRecords(name), free.freeCheck(name)]);
       return send(res, 200, { ...info, records, priceHbar: settings.priceHbar, freeCheck: check });
+    }
+    // A Glow-Up profile as data, for agents choosing whom to hire. Read live from ENS.
+    if (p[1] === 'profiles' && p.length === 3 && method === 'GET') {
+      const name = cleanName(p[2]);
+      if (!name) throw new HttpError(400, 'Give an ENS name ending in .eth');
+      const records = await free.readRecords(name);
+      const profile = parseAgentContext(records?.['agent-context']);
+      if (!profile) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
+      const job = String(records.glowup ?? profile.glowup_job ?? '').match(/^hcs:(0\.0\.\d+)\/(\d+)$/);
+      return send(res, 200, {
+        name, profile, class: records.class ?? null,
+        receipt: job ? `${HEDERA.hashscan}/topic/${job[1]}/message/${job[2]}` : (jobs.latestReceipt?.(name) ?? null),
+      });
     }
     if (p[1] === 'names' && p.length === 4 && (p[3] === 'grant' || p[3] === 'revoke') && method === 'GET') {
       const name = cleanName(p[2]);

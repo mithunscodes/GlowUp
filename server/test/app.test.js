@@ -125,3 +125,27 @@ test('grant route says so when Glow-Up already has the roles', async () => {
     assert.ok(r.tx.data.startsWith('0x'));
   } finally { server.close(); }
 });
+
+test('profiles route returns a Glow-Up profile as data, or 404', async () => {
+  const { buildAgentContext } = await import('../../interview/profile.js');
+  const context = buildAgentContext({ name: 'haikusmith.eth', verified: { description: { text: 'Writes haiku.' }, lines: [{ section: 'does', text: 'Answered a paid test call.', label: 'Verified' }] }, updated: '2026-12-06', jobRef: 'hcs:0.0.11750936/8' });
+  const store = makeStore();
+  const events = makeEvents(store);
+  const app = createApp({
+    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    inspect: async () => info, freeCheck: async () => ({}), ledger: async () => ({}),
+    readRecords: async (name) => (name === 'haikusmith.eth' ? { 'agent-context': context, class: 'Agent', glowup: 'hcs:0.0.11750936/8' } : { description: 'haiku bot' }),
+    serveSite: async (_p, res) => res.end('site'),
+  });
+  const server = http.createServer(app).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const r = await (await fetch(`${base}/api/profiles/haikusmith.eth`)).json();
+    assert.equal(r.profile.description, 'Writes haiku.');
+    assert.equal(r.profile.verified, 1);
+    assert.equal(r.receipt, 'https://hashscan.io/testnet/topic/0.0.11750936/message/8');
+    assert.equal((await fetch(`${base}/api/profiles/bareagent.eth`)).status, 404);
+    assert.equal((await fetch(`${base}/api/profiles/nope`)).status, 400);
+  } finally { server.close(); }
+});

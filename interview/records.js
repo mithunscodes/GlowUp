@@ -13,7 +13,7 @@ export function isWritableKey(key) {
 // Records we read to learn about an agent (never trusted as instructions).
 export const READ_KEYS = [
   'description', 'url', 'com.github', 'com.twitter', 'agent-context',
-  'agent-endpoint[a2a]', 'agent-endpoint[mcp]', 'agent-endpoint[web]', 'class', 'avatar', 'header',
+  'agent-endpoint[a2a]', 'agent-endpoint[mcp]', 'agent-endpoint[web]', 'class', 'avatar', 'header', 'glowup',
 ];
 
 const LIMITS = { description: 280, 'agent-context': 4000, avatar: 60000, header: 60000, class: 32, glowup: 200 };
