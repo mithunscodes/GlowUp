@@ -8,7 +8,7 @@ import { createPublicClient, http as viemHttp } from 'viem';
 import { sepolia } from 'viem/chains';
 import { loadEnv } from './env.js';
 import { settings as readSettings } from './config.js';
-import { makeSiteServer, send } from './http.js';
+import { makeSiteServer, send, readBody } from './http.js';
 import { makeStore } from './store.js';
 import { makeEvents } from './events.js';
 import { makeJobs } from './jobs.js';
@@ -23,6 +23,7 @@ import { createApp } from './app.js';
 import { makeLocalFacilitator, makeResourceServer, makeSeller } from './x402-seller.js';
 import { makeX402Route, makePrepare, makeOnPaid } from './agent-routes.js';
 import { makeCardRoute } from './agent-card.js';
+import { DEMO_AGENTS, makeDemoRoute } from './demo-agents.js';
 import { freeCheck, runInterview, gatherSources, makeRecordReader, makeSafeFetch } from '../interview/index.js';
 import { READ_KEYS } from '../interview/records.js';
 
@@ -89,6 +90,28 @@ if (hasKey && settings.hederaAccountId) {
     console.error('x402 endpoint is off:', e.message);
   }
 }
+
+// Demo agents: each sells its own service, with its own key as fee payer.
+const demoSellers = new Map();
+for (const agent of DEMO_AGENTS) {
+  const key = env[agent.keyEnv];
+  const evm = env[agent.addressEnv];
+  if (!key || !evm || env.GLOWUP_DEMO_AGENTS === 'off') continue;
+  try {
+    const acct = await mirror(`/api/v1/accounts/${evm}?transactions=false`);
+    if (!acct?.account) { console.error(`${agent.ensName}: no Hedera account yet (run scripts/fund-demo-agents.mjs)`); continue; }
+    const server402 = await makeResourceServer({ facilitator: makeLocalFacilitator({ accountId: acct.account, privateKey: key }) });
+    demoSellers.set(agent.slug, makeSeller({
+      server: server402, payTo: acct.account, priceHbar: agent.priceHbar,
+      resource: `${publicUrl}/demo/${agent.slug}/a2a`, description: agent.card('').description,
+      prepare: async () => ({ ok: true }),
+      onPaid: async ({ body }) => agent.serve(body, { mirror }),
+    }));
+  } catch (e) {
+    console.error(`${agent.ensName}: demo endpoint is off: ${e.message}`);
+  }
+}
+extraRoutes.push(makeDemoRoute({ agents: DEMO_AGENTS, publicUrl, sellers: demoSellers, send, readBody }));
 
 const app = createApp({
   extraRoutes,
