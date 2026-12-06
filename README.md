@@ -44,7 +44,7 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 | Glow-Up pays the agent's test call (its own x402 price, capped) | up to 0.5 (demo agents: 0.02 to 0.05) |
 | Hedera fees for the payment check and the HCS receipt | about 0.01 |
 | Sepolia gas for the write | testnet ETH, counted per job |
-| Model cost | counted per job (tokens) |
+| Model cost | counted per job: tokens times list price, in USD (about $0.05 to $0.10 a draft with Claude Opus 5.5) |
 
 Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it.
 
@@ -84,6 +84,7 @@ Keys are never stored in this repo. Set them in the environment, or in a file na
 | `GLOWUP_PRIVATE_KEY`, `GLOWUP_ADDRESS` | Glow-Up's ECDSA key: Hedera payments, HCS and Sepolia writes |
 | `HEDERA_ACCOUNT_ID`, `HCS_TOPIC_ID` | Glow-Up's Hedera account and its ledger topic |
 | `ANTHROPIC_API_KEY` | Drafting model. Without it, drafts quote the sources word for word, and the log says so |
+| `GLOWUP_MODEL_USD_PER_MTOK` | Model price as `input,output` USD per million tokens, if not the built-in list price |
 | `GLOWUP_PUBLIC_URL` | Public https address, used in the agent card and the x402 resource |
 | `GLOWUP_PRICE_HBAR` | Price per job (default 5) |
 | `GLOWUP_TEAM_PAYERS` | Hedera accounts whose payments count as team tests |

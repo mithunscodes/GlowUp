@@ -34,6 +34,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   const settings = readSettings(env);
+  settings.modelRates = env.GLOWUP_MODEL_USD_PER_MTOK;
   settings.trustProxy = env.GLOWUP_TRUST_PROXY === '1';
   settings.team = (env.GLOWUP_TEAM_PAYERS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 

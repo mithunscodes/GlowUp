@@ -3,6 +3,7 @@
 // Every outside system is passed in, so the whole flow runs in tests without a chain.
 import { HttpError } from './http.js';
 import { cleanName } from './names.js';
+import { modelCostUsd, parseRates } from './model-cost.js';
 import { formatEther } from 'viem';
 import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
@@ -167,7 +168,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         j.draftedAt = now();
         j.draft = { verified: out.verified, records: out.records, sources: out.sources, removedFromSources: out.removedFromSources };
         if (String(out.model ?? '').startsWith('extractive')) j.extractive = true;
-        j.costs = { ...j.costs, modelTokens: out.usage ? (out.usage.input_tokens ?? 0) + (out.usage.output_tokens ?? 0) : 0, model: out.model };
+        j.costs = { ...j.costs, modelTokens: out.usage ? (out.usage.input_tokens ?? 0) + (out.usage.output_tokens ?? 0) : 0, model: out.model, modelUsd: modelCostUsd(out.model, out.usage, parseRates(settings.modelRates)) };
       });
       // Paid and interviewed: the money is on the books now, even if the owner never approves.
       await postReceipt(id, 'drafted');
