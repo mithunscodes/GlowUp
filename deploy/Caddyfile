@@ -1,6 +1,9 @@
 # Caddy gets and renews the HTTPS certificate for {HOST} on its own.
 {HOST} {
-	encode gzip
+	# Compress everything except the live interview log, which must stream as it is written.
+	@compress not path /api/jobs/*/events
+	encode @compress gzip
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy localhost:8787 {
 		# Stream the live interview log straight through, no buffering.
 		flush_interval -1
