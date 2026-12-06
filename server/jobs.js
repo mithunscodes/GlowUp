@@ -16,7 +16,7 @@ export function publicJob(job) {
   return { ...rest, payment: payment ? { payer: payment.payer, link: payment.link } : undefined };
 }
 
-export function makeJobs({ store, events, settings, deps, now = () => Date.now() }) {
+export function makeJobs({ store, events, settings, deps, now = () => Date.now(), maxUnpaid = 500 }) {
   const { checkPayment, gather, testCall, runInterview, inspect, verifyApproval, ensWriter, hcs } = deps;
   const running = new Set();
 
@@ -30,6 +30,13 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     const clean = cleanName(name);
     if (!clean) throw new HttpError(400, 'Give an ENS name ending in .eth');
     if (!settings.glowupAddress) throw new HttpError(503, 'Glow-Up is not set up to take payments yet');
+    // Unpaid jobs cost nothing to open, so keep their number bounded: drop expired ones first.
+    let unpaid = store.all().filter((j) => j.status === 'awaiting_payment');
+    if (unpaid.length >= maxUnpaid) {
+      for (const j of unpaid) if (now() > j.expiresAt) store.remove(j.id);
+      unpaid = store.all().filter((j) => j.status === 'awaiting_payment');
+      if (unpaid.length >= maxUnpaid) throw new HttpError(503, 'Too many unpaid jobs are open right now: try again in a few minutes');
+    }
     const job = store.create({
       name: clean,
       status: 'awaiting_payment',

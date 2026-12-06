@@ -225,3 +225,15 @@ test('expired unpaid jobs are swept, paid ones are kept', async () => {
   assert.equal(store.get(unpaid.id), null);
   assert.ok(store.get(paid.id));
 });
+
+test('unpaid jobs are bounded: expired ones make room, live ones do not', () => {
+  const store = makeStore();
+  let t = 0;
+  const jobs = makeJobs({ store, events: makeEvents(store), settings, deps: {}, now: () => t, maxUnpaid: 2 });
+  jobs.openJob({ name: 'a.eth' });
+  jobs.openJob({ name: 'b.eth' });
+  assert.throws(() => jobs.openJob({ name: 'c.eth' }), (e) => e.status === 503);
+  t += 2 * 60 * 60 * 1000; // both quotes have expired
+  jobs.openJob({ name: 'c.eth' });
+  assert.equal(store.all().filter((j) => j.status === 'awaiting_payment').length, 1);
+});
