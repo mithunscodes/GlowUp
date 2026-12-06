@@ -25,10 +25,12 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     if (!hcs) return null;
     try {
       const posted = await hcs.submit(jobReceipt(store.get(id), { stage }));
-      store.update(id, stage === 'written' ? { hcs: posted } : { hcsDrafted: posted });
+      store.update(id, { ...(stage === 'written' ? { hcs: posted } : { hcsDrafted: posted }), receiptPending: undefined });
       events.log(id, { text: `Receipt posted to the public ledger (message ${posted.sequence})`, link: posted.link });
       return posted;
     } catch (e) {
+      // Remembered, so the next start posts it: the ledger shouldn't miss a paid job.
+      store.update(id, { receiptPending: stage });
       events.log(id, { text: `Couldn't post the receipt to Hedera yet: ${e.message}`, kind: 'warn' });
       return null;
     }
@@ -247,6 +249,9 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       } else if (job.status === 'writing') {
         store.update(job.id, { status: 'draft' });
         events.log(job.id, { text: 'The server restarted during the write: check the ENS app, and approve again if the profile is not there', kind: 'warn' });
+        n += 1;
+      } else if (job.receiptPending) {
+        postReceipt(job.id, job.receiptPending);
         n += 1;
       }
     }

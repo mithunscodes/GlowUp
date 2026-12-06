@@ -280,3 +280,28 @@ test('a paid test call is kept on the job, with its reply', async () => {
   await jobs.interview(job.id);
   assert.deepEqual(store.get(job.id).testCall, { ok: true, endpoint: 'https://haiku.example.com/a2a', txId: '0.0.1@2.3', amount: '0.05 HBAR', reply: 'ok' });
 });
+
+test('a receipt that failed to post is posted again on the next start', async () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  let fail = true;
+  const posted = [];
+  const hcs = { submit: async (r) => { if (fail) throw new Error('Hedera busy'); posted.push(r); return { sequence: 12, link: 'l' }; } };
+  const deps = {
+    gather: async () => ({ records: {}, sources: [] }),
+    runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'm' }),
+    hcs,
+  };
+  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const job = store.create({ name: 'a.eth', status: 'paid', log: [], payment: { payer: '0.0.81234', amountHbar: '5' } });
+  await jobs.interview(job.id);
+  assert.equal(store.get(job.id).receiptPending, 'drafted');
+  fail = false;
+  const again = makeJobs({ store, events, settings, deps, now: () => 0 });
+  assert.equal(again.recover(), 1);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].stage, 'drafted');
+  assert.equal(store.get(job.id).receiptPending, undefined);
+  assert.equal(store.get(job.id).hcsDrafted.sequence, 12);
+});
