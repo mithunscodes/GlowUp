@@ -305,19 +305,29 @@ function renderReceipt(job, body) {
 
 // ---------- Ledger ----------
 
+function ledgerRows(jobs) {
+  if (!jobs.length) return '<p class="muted">None yet.</p>';
+  return `<table><thead><tr><th>When</th><th>Name</th><th>Paid by</th><th>Status</th><th>Earned</th><th>Spent</th><th>Proof</th></tr></thead>
+    <tbody>${jobs.map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${esc(j.name)}</td><td>${esc(j.payer)}${j.via === 'x402' ? ' <span class="chip">agent, over x402</span>' : ''}</td><td>${j.stage === 'drafted' ? 'Drafted, owner has not approved' : 'Written to ENS'}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
+}
+
 async function ledger() {
-  app.innerHTML = '<section class="ledger"><h1>Glow-Up\'s books</h1><p class="lede">Every job is logged to a public Hedera topic. Revenue counts only payers outside the team.</p><div id="books" class="card">Loading…</div></section>';
+  app.innerHTML = '<section class="ledger"><h1>Glow-Up\'s books</h1><p class="lede">Every job is logged to a public Hedera topic. Revenue counts only payers outside the team: our own test runs are listed separately and count as costs only.</p><div id="books" class="card">Loading…</div></section>';
   try {
     const l = await api.ledger();
+    const jobs = l.jobs ?? [];
     document.getElementById('books').innerHTML = `
       <div class="totals">
         <div><span>${esc(l.revenueHbar)}</span>HBAR earned</div>
         <div><span>${esc(l.costsHbar)}</span>HBAR spent</div>
         <div><span>${esc(l.marginHbar)}</span>HBAR margin</div>
         <div><span>${esc(l.outsidePayers ?? 0)}</span>outside payers</div>
+        <div><span>${esc(l.agentJobs ?? 0)}</span>jobs bought by agents</div>
       </div>
-      <table><thead><tr><th>When</th><th>Name</th><th>Paid by</th><th>Earned</th><th>Spent</th><th>Proof</th></tr></thead>
-      <tbody>${(l.jobs ?? []).map((j) => `<tr class="${j.team ? 'team' : ''}"><td>${esc(new Date(j.at).toLocaleString())}</td><td>${esc(j.name)}</td><td>${esc(j.payer)}${j.team ? ' <span class="chip">team test</span>' : ''}</td><td>${esc(j.revenueHbar)}</td><td>${esc(j.costsHbar)}</td><td>${(j.links ?? []).map((x) => `<a target="_blank" rel="noopener" href="${esc(x.href)}">${esc(x.label)}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table>
+      <h2>Outside customers</h2>
+      ${ledgerRows(jobs.filter((j) => !j.team))}
+      <h2>Team tests <span class="muted">(not counted as revenue)</span></h2>
+      ${ledgerRows(jobs.filter((j) => j.team))}
       ${l.topicLink ? `<p><a target="_blank" rel="noopener" href="${esc(l.topicLink)}">Open the HCS topic on HashScan</a></p>` : ''}`;
   } catch (err) {
     showError('#books', err);

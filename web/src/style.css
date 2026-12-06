@@ -73,7 +73,7 @@ summary { cursor: pointer; color: var(--muted); }
 .approve .primary { margin-right: 12px; }
 .receipt h2 { margin-bottom: 12px; }
 .links { padding-left: 18px; line-height: 2; }
-.totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+.totals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
 .totals div { background: #f7f6f9; border-radius: 12px; padding: 14px; color: var(--muted); font-size: 13px; }
 .totals span { display: block; font-size: 26px; font-weight: 800; color: var(--ink); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -90,3 +90,4 @@ tr.team { color: var(--muted); }
   .line .x { order: 2; margin-left: auto; }
   table { display: block; overflow-x: auto; white-space: nowrap; }
 }
+.ledger h2 { font-size: 16px; margin: 22px 0 8px; }
