@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeStore } from '../store.js';
 import { makeEvents } from '../events.js';
-import { makeJobs, publicJob, pickAnswers, priceText } from '../jobs.js';
+import { briefError, makeJobs, publicJob, pickAnswers, priceText } from '../jobs.js';
 
 const settings = { glowupAddress: '0x7a7F6Ad614c092D8573073035A2f8C6Ad312Ca73', hederaAccountId: '0.0.11750918', priceHbar: '5', team: ['0.0.70001'] };
 const HASH = '0x' + 'cd'.repeat(32);
@@ -424,4 +424,12 @@ test('a receipt Hedera refused is posted later by retryReceipts, once', async ()
   assert.equal(store.get(id).receiptPending, undefined);
   assert.equal(store.get(id).hcs.sequence, 9);
   assert.equal(await jobs.retryReceipts(), 0);
+});
+
+test('chain errors are shown as one short line', () => {
+  const viemLike = Object.assign(new Error('The contract function "setText" reverted.\n\nContract Call:\n  address: 0x…\n\nDocs: https://viem.sh\nVersion: viem@2'), { shortMessage: 'The contract function "setText" reverted.' });
+  assert.equal(briefError(viemLike), 'The contract function "setText" reverted.');
+  assert.equal(briefError(new Error('\n  first line\nsecond')), 'first line');
+  assert.equal(briefError(new Error('x'.repeat(400))).length, 298);
+  assert.equal(briefError(undefined), 'unknown error');
 });

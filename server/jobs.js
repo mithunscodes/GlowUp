@@ -97,7 +97,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       result = await checkPayment({ txHash: hash, payTo: settings.glowupAddress, payToAccountId: settings.hederaAccountId, minHbar: job.priceHbar, exactHbar: job.priceHbar });
     } catch (e) {
       store.releasePayment(hash);
-      throw new HttpError(502, `Couldn't check the payment on Hedera: ${e.message}`);
+      throw new HttpError(502, `Couldn't check the payment on Hedera: ${briefError(e)}`);
     }
     if (!result.ok) {
       store.releasePayment(hash);
@@ -267,7 +267,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         log({ text: `Wrote ${Object.keys(fields).length} records to ${job.name}`, link: `${SEPOLIA.explorer}/tx/${writeTx}` });
       } catch (e) {
         store.update(id, { status: 'draft' });
-        throw new HttpError(502, e.message);
+        throw new HttpError(502, `The write to Sepolia failed: ${briefError(e)}`);
       }
       reply = { txHash: writeTx };
     } else {
@@ -353,4 +353,12 @@ export function pickAnswers(a) {
 function paidAtMs(result) {
   const [sec, nanos = '0'] = String(result?.consensusAt ?? '').split('.');
   return /^\d+$/.test(sec) ? Number(sec) * 1000 + Math.floor(Number(nanos.padEnd(9, '0').slice(0, 9)) / 1e6) : NaN;
+}
+
+// Chain libraries (viem) put a one-line summary in shortMessage and pages of
+// detail in message: show people the summary.
+export function briefError(e) {
+  const text = String(e?.shortMessage || e?.message || e || 'unknown error');
+  const first = text.split('\n').find((l) => l.trim()) ?? text;
+  return first.length > 300 ? `${first.slice(0, 297)}…` : first.trim();
 }
