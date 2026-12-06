@@ -146,7 +146,9 @@ async function jobPage(id) {
 function renderHead(job) {
   const steps = [['paid', 'Paid'], ['interviewing', 'Interview'], ['draft', 'Your review'], ['done', 'On ENS']];
   const order = ['awaiting_payment', 'needs_answers', 'paid', 'interviewing', 'draft', 'writing', 'done'];
-  const at = order.indexOf(job.status);
+  // A paid job waiting on answers is mid-interview, not before payment.
+  const status = job.status === 'needs_answers' && job.payment ? 'interviewing' : job.status;
+  const at = order.indexOf(status);
   document.getElementById('job-head').innerHTML = `
     <h1>${esc(job.name)}</h1>
     <ol class="steps">${steps.map(([key, label]) => `<li class="${order.indexOf(key) <= at ? 'on' : ''}">${label}</li>`).join('')}</ol>
@@ -180,7 +182,38 @@ function renderBody(job) {
   const body = document.getElementById('job-body');
   if (job.status === 'draft') return renderDraft(job, body);
   if (job.status === 'done' || job.status === 'writing') return renderReceipt(job, body);
-  if (job.status === 'needs_answers') body.innerHTML = '<p class="card">Waiting for the owner\'s three answers.</p>';
+  if (job.status === 'needs_answers') return renderQuestions(job, body);
+}
+
+// Paid, but the sources turned out too thin: the owner answers here and the interview carries on.
+function renderQuestions(job, body) {
+  const questions = job.questions?.length ? job.questions : [
+    { id: 'what', question: 'What does your agent do, in one or two sentences?' },
+    { id: 'who', question: 'Who is it for?' },
+    { id: 'hire', question: 'How do people or agents hire it, and what does it cost?' },
+  ];
+  body.innerHTML = `
+    <form id="job-answers" class="card answers">
+      <p><strong>Glow-Up found too little public information about ${esc(job.name)}.</strong> Answer these and the interview carries on. Your answers are labelled <em>Owner says</em> in the profile.</p>
+      ${questions.map((q) => `<label>${esc(q.question)}<textarea name="${esc(q.id)}" maxlength="400"></textarea></label>`).join('')}
+      <button type="submit" class="primary">Carry on</button>
+      <div id="answers-error"></div>
+    </form>`;
+  const form = document.getElementById('job-answers');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const button = form.querySelector('button');
+    setBusy(button, true, 'Sending…');
+    try {
+      await api.answers(job.id, Object.fromEntries(new FormData(form).entries()));
+      body.innerHTML = '';
+      document.getElementById('log-wrap').hidden = false;
+      follow(job.id);
+    } catch (err) {
+      showError('#answers-error', err);
+      setBusy(button, false);
+    }
+  });
 }
 
 function currentEdits(form) {
