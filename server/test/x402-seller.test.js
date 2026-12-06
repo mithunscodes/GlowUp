@@ -68,3 +68,19 @@ test('wrong amount, invalid or unsettled payments are refused', async () => {
   await sellerWith(fakeServer({ settles: false }))({ headers: { 'payment-signature': good } }, res, { name: 'a.eth' });
   assert.match(res.body.error, /did not settle/);
 });
+
+test('if the work fails after the money moved, the payer still gets the settlement', async () => {
+  const seller = makeSeller({
+    server: fakeServer(), payTo: '0.0.11750918', priceHbar: '5', resource: 'r', description: 'd',
+    prepare: async () => ({ ok: true, name: 'a.eth' }),
+    onPaid: async () => { throw new Error('disk full'); },
+  });
+  const res = fakeRes();
+  const header = encodePaymentSignatureHeader({ x402Version: 2, accepted: req, payload: { transaction: 'abc' } });
+  const quiet = console.error; console.error = () => {};
+  try { await seller({ headers: { 'payment-signature': header } }, res, {}); } finally { console.error = quiet; }
+  assert.equal(res.status, 500);
+  assert.equal(res.body.transaction, '0.0.81234@1.2');
+  assert.match(res.body.error, /payment went through/);
+  assert.equal(decodePaymentResponseHeader(res.headers['payment-response']).transaction, '0.0.81234@1.2');
+});

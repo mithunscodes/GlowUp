@@ -76,7 +76,15 @@ export function makeSeller({ server, payTo, priceHbar, resource, description, pr
     if (!verified.isValid) return send(res, 402, { error: `Payment refused: ${verified.invalidReason ?? 'invalid'}` });
     const settled = await server.settlePayment(payload, match);
     if (!settled.success) return send(res, 402, { error: `Payment did not settle: ${settled.errorReason ?? 'failed'}` });
-    const reply = await onPaid({ body, ready, payment: { payer: settled.payer, txId: settled.transaction, amountHbar: priceHbar } });
-    return send(res, 200, reply, { 'payment-response': encodePaymentResponseHeader(settled) });
+    const proof = { 'payment-response': encodePaymentResponseHeader(settled) };
+    let reply;
+    try {
+      reply = await onPaid({ body, ready, payment: { payer: settled.payer, txId: settled.transaction, amountHbar: priceHbar } });
+    } catch (e) {
+      // The money has moved: always hand back the settlement, so the payer can prove it and ask for a refund.
+      console.error(`x402: paid ${settled.transaction} by ${settled.payer}, but the work failed: ${e.message}`);
+      return send(res, 500, { error: `Your payment went through (${settled.transaction}), but the work failed: ${e.message}. Keep this transaction ID.`, transaction: settled.transaction }, proof);
+    }
+    return send(res, 200, reply, proof);
   };
 }
