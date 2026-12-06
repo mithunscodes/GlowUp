@@ -8,7 +8,7 @@
     "dev": "vite --config web/vite.config.js",
     "build": "vite build --config web/vite.config.js",
     "mock": "node web/mock/server.js",
-    "start": "node web/mock/server.js"
+    "start": "node server/index.js"
   },
   "keywords": [],
   "author": "",
