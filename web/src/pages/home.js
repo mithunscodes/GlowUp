@@ -85,17 +85,29 @@ async function startJob(info, button) {
     answers = Object.fromEntries(new FormData(form).entries());
   }
   setBusy(button, true, 'Opening your job…');
+  // Pressing again after a failure reuses the same job, and the same payment if one
+  // was sent, so a slow payment check never makes anyone pay twice.
+  // Once a payment is sent, the job it paid for is kept even if the answers change.
+  const key = `${info.name}\n${JSON.stringify(answers ?? {})}`;
+  if (attempt && attempt.name !== info.name) attempt = null;
+  if (attempt && !attempt.txHash && attempt.key !== key) attempt = null;
   try {
-    const job = await api.openJob(info.name, answers);
-    const from = await connect();
-    button.textContent = `Confirm ${job.priceHbar} HBAR in MetaMask…`;
-    const txHash = await payHbar({ from, to: job.payTo, hbar: job.priceHbar });
+    if (!attempt || (!attempt.txHash && Date.now() > attempt.job.expiresAt)) attempt = { key, name: info.name, job: await api.openJob(info.name, answers) };
+    const { job } = attempt;
+    attempt.from ??= await connect();
+    if (!attempt.txHash) {
+      button.textContent = `Confirm ${job.priceHbar} HBAR in MetaMask…`;
+      attempt.txHash = await payHbar({ from: attempt.from, to: job.payTo, hbar: job.priceHbar });
+    }
     button.textContent = 'Checking the payment on Hedera…';
-    await api.pay(job.id, txHash);
-    localStorage.setItem(`glowup:${job.id}`, JSON.stringify({ name: info.name, payer: from, payTx: txHash }));
+    await api.pay(job.id, attempt.txHash);
+    localStorage.setItem(`glowup:${job.id}`, JSON.stringify({ name: info.name, payer: attempt.from, payTx: attempt.txHash }));
+    attempt = null;
     location.hash = `#/job/${job.id}`;
   } catch (err) {
     showError('#pay-error', err);
-    setBusy(button, false);
+    setBusy(button, false, attempt?.txHash ? 'Check the payment again' : undefined);
   }
 }
+
+let attempt = null;

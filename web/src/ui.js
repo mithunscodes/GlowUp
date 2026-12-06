@@ -22,7 +22,7 @@ export function esc(value) {
 export function setBusy(button, busy, text) {
   if (!button) return;
   if (busy) { button.dataset.label = button.textContent; button.textContent = text ?? 'Working…'; }
-  else if (button.dataset.label) button.textContent = button.dataset.label;
+  else if (text || button.dataset.label) button.textContent = text ?? button.dataset.label;
   button.disabled = busy;
 }
 
