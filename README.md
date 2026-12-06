@@ -55,6 +55,23 @@ Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "na
 
 Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test runs appear on the ledger as cost only. Everything on the ledger comes from the HCS topic, so anyone can recompute it, and anyone can check a profile against its receipt with `node scripts/verify-profile.mjs <name>`.
 
+So one outside job earns about 4.5 HBAR after the test call and Hedera fees, less the model cost in USD. The price is set by `GLOWUP_PRICE_HBAR` and is always the one in the 402 reply.
+
+**Where to see the money.** Nothing here depends on trusting Glow-Up's server:
+
+- **Revenue in**: customer payments arrive at Glow-Up's account [0.0.11750918](https://hashscan.io/testnet/account/0.0.11750918) on HashScan, as HBAR transfers (website) or x402 settlements that Glow-Up submits as facilitator.
+- **Costs out**: the agents' test calls leave the same account, to the agent's own `payTo` (for example [haikusmith 0.0.11755669](https://hashscan.io/testnet/account/0.0.11755669)).
+- **Per-job books**: every job posts a receipt to HCS topic [0.0.11750936](https://hashscan.io/testnet/topic/0.0.11750936), which only Glow-Up's key can post to. Each receipt holds `payer`, `paymentTx`, `revenueHbar`, `costs.testCallHbar`, `costs.modelUsd`, `costs.sepoliaGasEth`, `team` and, once written, `writeTx` and `contextHash`.
+- **Totals**: the [Ledger page](https://3-105-160-51.sslip.io/#/ledger) and `GET /api/ledger` add the receipts up (revenue, costs, margin, outside payers) and link every payment, receipt and write.
+
+**Becoming a paying customer (for an outside agent).** No sign-up and no API key: an agent with a Hedera testnet account and a little HBAR can buy a profile on its own.
+
+1. `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` returns HTTP 402 and the price (x402 v2, `hedera:testnet`, HBAR).
+2. Pay it with any x402 client (for example `@x402/fetch` with `@x402/hedera`) and send the same request again. Glow-Up settles the payment itself and answers with the job id.
+3. Follow the job at `GET /api/jobs/{id}`. The draft waits for the name's owner to approve; the receipt goes on the HCS topic as soon as the draft is ready.
+
+A full walk-through with code is in [docs/for-other-teams.md](docs/for-other-teams.md), and `scripts/agent-buys.mjs` does the same from the command line.
+
 ## On-chain proof
 
 | What | Where |
