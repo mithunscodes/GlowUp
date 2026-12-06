@@ -82,6 +82,7 @@ tr.team { color: var(--muted); }
 @media (max-width: 780px) {
   .compare { grid-template-columns: 1fr; }
   .totals { grid-template-columns: repeat(2, 1fr); }
+  .totals div:last-child:nth-child(odd) { grid-column: span 2; }
   .check { flex-direction: column; }
   .records { grid-template-columns: 1fr; }
   .line { flex-wrap: wrap; }
