@@ -94,6 +94,7 @@ Keys are never stored in this repo. Set them in the environment, or in a file na
 
 ### Scripts
 
+- `scripts/check-deploy.mjs <url>`: checks a running server from the outside (health, headers, agent card, 402 price, free check, ledger, demo agents), with no keys or payments.
 - `scripts/e2e-local.mjs`: the whole customer flow against a running server, on real testnets.
 - `scripts/agent-buys.mjs`: an agent hires Glow-Up over x402, with no website.
 - `scripts/fund-demo-agents.mjs`: gives the demo agents Hedera accounts.
