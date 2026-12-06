@@ -84,4 +84,9 @@ tr.team { color: var(--muted); }
   .totals { grid-template-columns: repeat(2, 1fr); }
   .check { flex-direction: column; }
   .records { grid-template-columns: 1fr; }
+  .line { flex-wrap: wrap; }
+  .line input { flex: 1 1 100%; order: 0; }
+  .line .chip { order: 1; }
+  .line .x { order: 2; margin-left: auto; }
+  table { display: block; overflow-x: auto; white-space: nowrap; }
 }
