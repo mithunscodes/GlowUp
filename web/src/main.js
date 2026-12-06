@@ -99,7 +99,7 @@ function renderCheck(info) {
           ${info.freeCheck.questions.map((q) => `<label>${esc(q.question)}<textarea name="${esc(q.id)}" maxlength="400" required></textarea></label>`).join('')}
         </form>` : ''}
       ${canPay ? `<button id="pay" class="primary">Glow it up · ${esc(info.priceHbar ?? 5)} HBAR</button>
-        <p class="fine">Paid from MetaMask on Hedera testnet. The interview starts as soon as the payment lands.</p>` : ''}
+        <p class="fine">Paid from MetaMask on Hedera testnet. MetaMask will show a few extra tinybars (under 0.001 HBAR): they tell Glow-Up which job the payment is for. The interview starts as soon as the payment lands.</p>` : ''}
       <div id="pay-error"></div>
     </div>`;
   document.getElementById('pay')?.addEventListener('click', (e) => startJob(info, e.currentTarget));
