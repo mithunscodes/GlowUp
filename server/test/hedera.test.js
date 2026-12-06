@@ -49,3 +49,10 @@ test('waits while the mirror node has not caught up', async () => {
   assert.equal(out.ok, true);
   assert.equal(calls, 3);
 });
+
+test('HashScan links accept Hedera transaction ids, hashes and timestamps', async () => {
+  const { hashscanTx } = await import('../hedera.js');
+  assert.equal(hashscanTx('0.0.11755669@1796526030.748221167'), 'https://hashscan.io/testnet/transaction/0.0.11755669-1796526030-748221167');
+  assert.equal(hashscanTx('1796525251.324056104'), 'https://hashscan.io/testnet/transaction/1796525251.324056104');
+  assert.equal(hashscanTx('0xabc'), 'https://hashscan.io/testnet/transaction/0xabc');
+});

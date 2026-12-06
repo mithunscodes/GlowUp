@@ -5,6 +5,7 @@ import { HttpError } from './http.js';
 import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
 import { jobReceipt } from './hcs.js';
+import { hashscanTx } from './hedera.js';
 
 const NAME_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/i;
 
@@ -71,7 +72,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     const job = store.create({
       name: clean, status: 'paid', via: 'x402', priceHbar: settings.priceHbar,
       answers: answers && typeof answers === 'object' ? pickAnswers(answers) : undefined,
-      payment: { payer: payment.payer, txHash: payment.txId, amountHbar: payment.amountHbar, link: payment.txId ? `${HEDERA.hashscan}/transaction/${payment.txId}` : null },
+      payment: { payer: payment.payer, txHash: payment.txId, amountHbar: payment.amountHbar, link: payment.txId ? hashscanTx(payment.txId) : null },
       team: (settings.team ?? []).includes(payment.payer),
     });
     events.log(job.id, { text: `Paid ${payment.amountHbar} HBAR over x402 by ${payment.payer}`, kind: 'paid', link: job.payment.link });
@@ -115,7 +116,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         if (t.ok) {
           paidTest = t;
           store.update(id, (j) => { j.costs = { ...j.costs, testCallHbar: t.amountHbar }; j.testCall = { endpoint: t.endpoint, txId: t.txId }; });
-          log({ text: `Glow-Up paid ${t.amount} for a test call: it answered`, kind: 'paid', link: t.txId ? `${HEDERA.hashscan}/transaction/${t.txId}` : undefined });
+          log({ text: `Glow-Up paid ${t.amount} for a test call: it answered`, kind: 'paid', link: t.txId ? hashscanTx(t.txId) : undefined });
         } else {
           log({ text: `Test call not made: ${t.reason}`, kind: 'warn' });
         }
@@ -216,4 +217,3 @@ export function pickAnswers(a) {
   return Object.keys(out).length ? out : undefined;
 }
 
-export const hashscanTx = (consensusAt) => `${HEDERA.hashscan}/transaction/${consensusAt}`;

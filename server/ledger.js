@@ -1,7 +1,7 @@
 // The ledger page: read Glow-Up's HCS topic from the public mirror node and add
 // up revenue, costs and margin. The numbers come only from posted receipts.
 import { HEDERA } from './config.js';
-import { hbarToTinybar, tinybarToHbar } from './hedera.js';
+import { hbarToTinybar, tinybarToHbar, hashscanTx } from './hedera.js';
 
 export function decodeMessage(m) {
   try {
@@ -35,7 +35,7 @@ export function summarize(messages, { topicId, team = [] } = {}) {
     const revenue = isTeam ? 0n : tb(m.revenueHbar);
     const costs = tb(m.costs?.testCallHbar);
     const links = [];
-    if (m.paymentTx) links.push({ label: 'payment', href: `${HEDERA.hashscan}/transaction/${m.paymentTx}` });
+    if (m.paymentTx) links.push({ label: 'payment', href: hashscanTx(m.paymentTx) });
     links.push({ label: 'HCS', href: `${HEDERA.hashscan}/topic/${topicId}/message/${m.sequence}` });
     if (m.writeTx) links.push({ label: 'ENS write', href: `https://sepolia.etherscan.io/tx/${m.writeTx}` });
     return {

@@ -15,6 +15,13 @@ export function accountFromLongZero(address) {
   return `0.0.${BigInt(a)}`;
 }
 
+// HashScan takes an EVM hash or a consensus timestamp as is, but a Hedera
+// transaction id written 0.0.5@1712.34 must become 0.0.5-1712-34.
+export function hashscanTx(id) {
+  const m = String(id).match(/^(\d+\.\d+\.\d+)@(\d+)\.(\d+)$/);
+  return `${HEDERA.hashscan}/transaction/${m ? `${m[1]}-${m[2]}-${m[3]}` : id}`;
+}
+
 export function hbarToTinybar(hbar) {
   const [whole, frac = ''] = String(hbar).split('.');
   if (!/^\d+$/.test(whole) || !/^\d*$/.test(frac) || frac.length > 8) throw new Error(`Bad HBAR amount: ${hbar}`);
@@ -61,7 +68,7 @@ export async function checkPayment({ mirror, txHash, payTo, payToAccountId, minH
     payerEvm: result.from,
     amountHbar: tinybarToHbar(paid),
     consensusAt: result.timestamp,
-    link: `${HEDERA.hashscan}/transaction/${result.timestamp}`,
+    link: hashscanTx(result.timestamp),
   };
 }
 
