@@ -27,6 +27,8 @@ test('boots without keys and reports free-check-only mode', async () => {
     assert.equal(h.takingJobs, false);
     assert.equal(h.model, false);
     assert.equal(h.receiptsPending, 0);
+    assert.ok(s.server.keepAliveTimeout > 60_000, 'longer than Caddy keeps idle connections');
+    assert.ok(s.server.requestTimeout > 0 && s.server.requestTimeout >= s.server.headersTimeout);
     assert.match(h.version, /^\d+\.\d+\.\d+/);
   } finally { await s.stop(); }
 });

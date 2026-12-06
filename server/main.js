@@ -161,7 +161,13 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   });
 
   const server = http.createServer(app);
-  server.requestTimeout = 0; // the live log stays open for minutes
+  // A client gets 70 s to send its whole request, which stops slow-body attacks.
+  // This only covers receiving the request: the live log can stream for minutes.
+  // Idle connections stay open longer than Caddy keeps them (60 s, deploy/Caddyfile),
+  // so Caddy never reuses one Node has just closed (that shows up as a random 502).
+  server.requestTimeout = 70_000;
+  server.headersTimeout = 66_000;
+  server.keepAliveTimeout = 65_000;
 
   const modes = [hasKey ? 'taking jobs' : 'free check only: no GLOWUP_PRIVATE_KEY'];
   if (hcs) modes.push('HCS on');

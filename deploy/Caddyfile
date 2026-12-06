@@ -7,5 +7,9 @@
 	reverse_proxy localhost:8787 {
 		# Stream the live interview log straight through, no buffering.
 		flush_interval -1
+		# Close idle connections to Glow-Up before Node does (it keeps them 65 s).
+		transport http {
+			keepalive 60s
+		}
 	}
 }
