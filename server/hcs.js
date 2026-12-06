@@ -8,8 +8,24 @@ export const RECEIPT_VERSION = 1;
 // Keep receipts small and free of personal data: addresses, names, hashes, amounts.
 // stage: 'drafted' once paid and interviewed (revenue and test-call cost are final),
 // 'written' once Glow-Up wrote it, or 'approved' when the owner sends the write themselves. The ledger keeps the latest receipt per job.
+export const RECEIPT_MAX_BYTES = 1000; // one HCS chunk is 1024 bytes; the ledger reads whole messages only
+
+// Shrink a receipt until it fits one chunk: long source links go first, then sources
+// beyond the count that fits (the count of what was dropped is kept).
+export function fitReceipt(receipt, max = RECEIPT_MAX_BYTES) {
+  const size = (r) => Buffer.byteLength(JSON.stringify(r));
+  if (size(receipt) <= max) return receipt;
+  const r = { ...receipt, sources: receipt.sources.map((s) => ({ id: s.id, label: s.label, origin: String(s.origin ?? '').slice(0, 60) })) };
+  while (size(r) > max && r.sources.length) {
+    r.sources.pop();
+    r.sourcesMore = (r.sourcesMore ?? 0) + 1;
+  }
+  if (size(r) > max) r.name = String(r.name).slice(0, 80);
+  return r;
+}
+
 export function jobReceipt(job, { now = new Date(), stage = 'written' } = {}) {
-  return {
+  return fitReceipt({
     v: RECEIPT_VERSION,
     type: 'job',
     stage,
@@ -30,7 +46,7 @@ export function jobReceipt(job, { now = new Date(), stage = 'written' } = {}) {
     records: Object.keys(job.written ?? {}),
     writeTx: job.writeTx ?? null,
     mode: job.mode ?? null,
-  };
+  });
 }
 
 export function makeHcs({ accountId, privateKey, topicId, client }) {

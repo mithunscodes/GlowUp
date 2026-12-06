@@ -21,3 +21,12 @@ test('a job receipt carries the money, sources and records but no answers or tex
   assert.equal(JSON.stringify(r).includes('long text'), false);
   assert.ok(JSON.stringify(r).length < 1024, 'fits in one HCS chunk');
 });
+
+test('a receipt with many long source links still fits one HCS chunk', () => {
+  const sources = Array.from({ length: 30 }, (_, i) => ({ id: `S${i}`, label: 'From README or website', origin: `https://example.com/${'very-long-path/'.repeat(10)}${i}` }));
+  const r = jobReceipt({ id: 'j1', name: 'a.eth', payment: { payer: '0.0.81234', txHash: '0x' + 'ab'.repeat(32), amountHbar: '5' }, draft: { sources }, written: { description: 'x', 'agent-context': 'y' } });
+  assert.ok(Buffer.byteLength(JSON.stringify(r)) <= 1000);
+  assert.equal(r.revenueHbar, '5');
+  assert.ok(r.sources.length > 0 && r.sourcesMore > 0);
+  assert.equal(r.sources.length + r.sourcesMore, 30);
+});
