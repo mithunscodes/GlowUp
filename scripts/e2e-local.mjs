@@ -57,9 +57,14 @@ step('Grant Glow-Up the setter roles (Sepolia, signed by the owner)');
 const sPub = createPublicClient({ chain: sepolia, transport: http(sepoliaRpc) });
 const sWallet = createWalletClient({ account: owner, chain: sepolia, transport: http(sepoliaRpc) });
 const { tx } = await api(`/api/names/${name}/grant?keys=${Object.keys(fields).join(',')}`);
-const grantTx = await sWallet.sendTransaction({ to: tx.to, data: tx.data });
-await sPub.waitForTransactionReceipt({ hash: grantTx });
-console.log(`  https://sepolia.etherscan.io/tx/${grantTx}`);
+let grantTx;
+if (tx) {
+  grantTx = await sWallet.sendTransaction({ to: tx.to, data: tx.data });
+  await sPub.waitForTransactionReceipt({ hash: grantTx });
+  console.log(`  https://sepolia.etherscan.io/tx/${grantTx}`);
+} else {
+  console.log('  Glow-Up already holds these roles: nothing to send');
+}
 
 step('Sign the approval and let Glow-Up write');
 const signature = await owner.signMessage({ message: approvalMessage({ jobId: job.id, name, fields }) });
