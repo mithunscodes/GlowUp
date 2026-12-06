@@ -51,10 +51,12 @@ Everything about an agent (its records, card, README, website and replies) is wr
 | Overspending on test calls | HBAR on Hedera testnet only, at most 0.5 HBAR per call. A restarted job never pays the agent twice. | `server/testcall.js`, `jobs.recover` | `testcall.test.js`, `jobs.test.js` |
 | Abuse of the API | Per-client rate limits, capped request bodies, capped live-log streams, capped open unpaid jobs, strict ENS name checks. | `server/ratelimit.js`, `server/http.js`, `server/events.js`, `server/names.js` | |
 | Browser attacks on the site | Every value is HTML-escaped. Pages carry a Content-Security-Policy (no inline scripts, no framing), `nosniff`, `no-referrer`, and HSTS behind Caddy. | `web/src/main.js`, `server/http.js`, `deploy/Caddyfile` | `http.test.js` |
+| Vulnerable dependencies | Patched versions of `protobufjs`, `@grpc/grpc-js` and `ws` are pinned under the Hedera SDKs with npm `overrides`. CI fails if `npm audit` finds a high or critical advisory in production dependencies. | `package.json`, `.github/workflows/test.yml` | CI |
 | Keys | Never in the repo. They are loaded at runtime from the file named by `GLOWUP_ENV`, which is mode 600 on the server. | `server/env.js` | `env.test.js` |
 
 ## Known limits
 
 - The quote check proves a line is backed by its source, not that the source tells the truth. That is why the labels say where each line came from, and why only the paid test call is marked **Verified**.
 - The sanitizer catches common instruction patterns, not every possible one. The quote check and the owner's review are the backstops.
+- `elliptic` (under the Hedera SDK) has a low-severity advisory with no fixed release yet. Glow-Up signs with its own ECDSA key through the SDK; nothing it signs depends on input from outside.
 - Jobs are stored in one JSON file on one server. That is enough for a hackathon, but not for many servers.
