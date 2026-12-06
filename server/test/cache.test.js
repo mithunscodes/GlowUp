@@ -22,3 +22,16 @@ test('does not keep failures', async () => {
   fail = false;
   assert.equal(await f('k'), 'ok');
 });
+
+test('asks again once the time limit passes, and forgets the oldest key when full', async () => {
+  let t = 0;
+  let calls = 0;
+  const get = cached(async (k) => `${k}${++calls}`, { ttlMs: 10, max: 2, now: () => t });
+  assert.equal(await get('a'), 'a1');
+  t = 10;
+  assert.equal(await get('a'), 'a2', 'stale after ttlMs');
+  await get('b');
+  await get('c'); // full: 'a' goes
+  assert.equal(await get('b'), 'b3', 'b is still cached');
+  assert.equal(await get('a'), 'a5', 'a was dropped, so it is asked again');
+});
