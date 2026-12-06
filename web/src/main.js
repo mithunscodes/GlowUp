@@ -147,7 +147,8 @@ function renderHead(job) {
   const steps = [['paid', 'Paid'], ['interviewing', 'Interview'], ['draft', 'Your review'], ['done', 'On ENS']];
   const order = ['awaiting_payment', 'needs_answers', 'paid', 'interviewing', 'draft', 'writing', 'done'];
   // A paid job waiting on answers is mid-interview, not before payment.
-  const status = job.status === 'needs_answers' && job.payment ? 'interviewing' : job.status;
+  let status = job.status === 'needs_answers' && job.payment ? 'interviewing' : job.status;
+  if (status === 'failed' && job.payment) status = 'paid'; // it failed after the payment landed
   const at = order.indexOf(status);
   document.getElementById('job-head').innerHTML = `
     <h1>${esc(job.name)}</h1>
