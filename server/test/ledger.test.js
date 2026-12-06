@@ -124,3 +124,19 @@ test('a read that fails halfway does not skip messages next time', async () => {
   failSecondPage = false;
   assert.deepEqual((await read()).map((m) => m.sequence), [1, 2]);
 });
+
+test('a payer on the team list counts as a test, and odd receipts cannot break the books', () => {
+  const r = summarize([
+    { type: 'job', job: 'a', sequence: 1, payer: '0.0.7', team: false, revenueHbar: '5.0001', costs: { testCallHbar: '0.02' }, at: '2026-12-06T10:00:00Z' },
+    { type: 'job', job: 'b', sequence: 2, payer: '0.0.8', revenueHbar: 'lots', costs: { testCallHbar: '-1' }, at: '2026-12-06T11:00:00Z' },
+    { type: 'note', sequence: 3, text: 'not a job' },
+  ], { topicId: '0.0.1', team: ['0.0.7'] });
+  assert.equal(r.teamJobs, 1);
+  assert.equal(r.outsideJobs, 1);
+  assert.equal(r.revenueHbar, '0');
+  assert.equal(r.costsHbar, '0.02');
+  assert.equal(r.marginHbar, '-0.02');
+  assert.equal(r.outsidePayers, 0);
+  assert.equal(r.jobs.length, 2);
+  assert.equal(r.jobs[0].payer, '0.0.8', 'newest first');
+});
