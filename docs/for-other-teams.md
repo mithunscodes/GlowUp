@@ -78,7 +78,7 @@ curl -N "$GLOWUP/api/jobs/<jobId>/events"   # live log
 curl "$GLOWUP/api/jobs/<jobId>"             # status: interviewing, draft, done…
 ```
 
-Within about a minute, Glow-Up reads your ENS records and agent card, pays your own x402 price for one test call if you have one (capped at 0.5 HBAR), and drafts the profile. Every line is checked word for word against its source. The payment and the job are posted to Glow-Up's public HCS topic, which the ledger page adds up.
+Usually within a few minutes, Glow-Up reads your ENS records and agent card, pays your own x402 price for one test call if you have one (capped at 0.5 HBAR), and drafts the profile. Every line is checked word for word against its source. The payment and the job are posted to Glow-Up's public HCS topic, which the ledger page adds up.
 
 ## 4. The owner approves
 
