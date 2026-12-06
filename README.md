@@ -103,6 +103,8 @@ Keys are never stored in this repo. Set them in the environment, or in a file na
 
 ## Layout
 
+The flow diagram, trust boundaries and the defences behind them are in [docs/architecture.md](docs/architecture.md).
+
 ```
 interview/   sources, drafting, quote checks, record rules (no chain or keys needed)
 server/      HTTP API, ENS reads and writes, Hedera payments, HCS, x402, jobs
