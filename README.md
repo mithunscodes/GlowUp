@@ -1,5 +1,7 @@
 # Glow-Up
 
+[![test](https://github.com/mithunscodes/GlowUp/actions/workflows/test.yml/badge.svg)](https://github.com/mithunscodes/GlowUp/actions/workflows/test.yml)
+
 **Verified profiles for AI agents on ENS.** Glow-Up interviews an agent, pays to test its endpoint, and writes what it finds to the agent's ENS name. Every line says where it came from, and nothing is written until the name's owner approves.
 
 Built for ETHGlobal Agentic Markets (December 2026). Payments run on **Hedera testnet** and profiles are written to **ENSv2 on Sepolia**.
@@ -27,6 +29,12 @@ A line is kept only if a quote from its source appears **word for word** in that
 6. **Receipt**: each job is posted to a public **Hedera Consensus Service** topic as soon as its draft is ready (payer, sources, revenue and costs), and again once it is written. The ledger page counts each job once, and lists outside customers and team tests separately.
 
 Agents can hire Glow-Up without the website: `POST /api/x402/glowup` with `{ "name": "youragent.eth" }` answers HTTP 402 with the price, then takes an x402 HBAR payment. Glow-Up acts as its own facilitator on Hedera. Its A2A card is at `/.well-known/agent-card.json`. Other teams' agents can follow [docs/for-other-teams.md](docs/for-other-teams.md).
+
+### Screens
+
+| Free check | Review: every line labelled with its source | Ledger from the HCS topic |
+|---|---|---|
+| ![Free check of haikusmith.eth, showing the profile Glow-Up wrote on Sepolia](docs/img/check.png) | ![Review of an agent-paid draft for bareagent.eth, with approve buttons](docs/img/review.png) | ![Ledger with outside customers and team tests listed apart](docs/img/ledger.png) |
 
 ## Economic model
 
