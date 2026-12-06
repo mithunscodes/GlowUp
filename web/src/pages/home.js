@@ -32,7 +32,8 @@ export function home(checkName) {
   }).catch(() => {});
   // The latest job Glow-Up wrote, read from its public ledger: a real receipt, not an illustration.
   api.ledger().then((l) => {
-    const job = [...(l.jobs ?? [])].reverse().find((j) => j.stage === 'written' && j.links?.length);
+    // Newest by time, whatever order the ledger lists them in.
+    const job = [...(l.jobs ?? [])].filter((j) => j.stage === 'written' && j.links?.length).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0];
     const el = document.getElementById('receipt');
     if (el && job) el.innerHTML = receiptHtml(job);
   }).catch(() => {});
