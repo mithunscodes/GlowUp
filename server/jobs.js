@@ -18,7 +18,8 @@ export function publicJob(job) {
   return { ...rest, payment: payment ? { payer: payment.payer, link: payment.link } : undefined };
 }
 
-export function makeJobs({ store, events, settings, deps, now = () => Date.now(), maxUnpaid = 500 }) {
+// onError gets the full error for the server log; people see briefError's one line.
+export function makeJobs({ store, events, settings, deps, now = () => Date.now(), maxUnpaid = 500, onError = (where, id, e) => console.error(`job ${id}: ${where}:`, e) }) {
   const { checkPayment, gather, testCall, runInterview, inspect, verifyApproval, ensWriter, hcs } = deps;
   const running = new Set();
 
@@ -37,6 +38,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     } catch (e) {
       // Remembered, so the next start posts it: the ledger shouldn't miss a paid job.
       store.update(id, { receiptPending: stage });
+      onError('receipt', id, e);
       events.log(id, { text: `Couldn't post the receipt to Hedera yet: ${briefError(e)}`, kind: 'warn' });
       return null;
     } finally {
@@ -97,6 +99,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       result = await checkPayment({ txHash: hash, payTo: settings.glowupAddress, payToAccountId: settings.hederaAccountId, minHbar: job.priceHbar, exactHbar: job.priceHbar });
     } catch (e) {
       store.releasePayment(hash);
+      onError('payment check', id, e);
       throw new HttpError(502, `Couldn't check the payment on Hedera: ${briefError(e)}`);
     }
     if (!result.ok) {
@@ -211,6 +214,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       await postReceipt(id, 'drafted');
       log({ text: String(out.model ?? '').startsWith('extractive') ? 'Draft ready (quoted straight from the sources: no model on this server)' : 'Draft ready for the owner to review' });
     } catch (e) {
+      onError('interview', id, e);
       store.update(id, { status: 'failed', error: briefError(e) });
       log({ text: `Something went wrong: ${briefError(e)}`, kind: 'warn' });
     } finally {
@@ -267,6 +271,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         log({ text: `Wrote ${Object.keys(fields).length} records to ${job.name}`, link: `${SEPOLIA.explorer}/tx/${writeTx}` });
       } catch (e) {
         store.update(id, { status: 'draft' });
+        onError('ENS write', id, e);
         throw new HttpError(502, `The write to Sepolia failed: ${briefError(e)}`);
       }
       reply = { txHash: writeTx };

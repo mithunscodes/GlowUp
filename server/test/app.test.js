@@ -12,7 +12,7 @@ const info = { name: 'haikusmith.eth', owner: '0x5Dc62862693CCb4Ced379Efb5a2bdA7
 async function serve() {
   const store = makeStore();
   const events = makeEvents(store);
-  const jobs = makeJobs({ store, events, settings, deps: { checkPayment: async () => ({ ok: true, payer: '0.0.1', amountHbar: '5', link: 'l' }) } });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps: { checkPayment: async () => ({ ok: true, payer: '0.0.1', amountHbar: '5', link: 'l' }) } });
   const app = createApp({
     settings, jobs, events,
     inspect: async () => info,
@@ -85,7 +85,7 @@ test('the API answers 429 when one client asks too often', async () => {
   const store = makeStore();
   const events = makeEvents(store);
   const app = createApp({
-    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    settings, events, jobs: makeJobs({ onError: () => {}, store, events, settings, deps: {} }),
     inspect: async () => info, readRecords: async () => ({}), freeCheck: async () => ({}), ledger: async () => ({}),
     serveSite: async (_p, res) => res.end('site'),
     limit: makeRateLimiter({ burst: 2, perMinute: 1 }),
@@ -108,7 +108,7 @@ test('grant route says so when Glow-Up already has the roles', async () => {
   const events = makeEvents(store);
   let missing = [];
   const app = createApp({
-    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    settings, events, jobs: makeJobs({ onError: () => {}, store, events, settings, deps: {} }),
     inspect: async () => info, readRecords: async () => ({}), freeCheck: async () => ({}), ledger: async () => ({}),
     writer: settings.glowupAddress, missingRoles: async () => missing,
     serveSite: async (_p, res) => res.end('site'),
@@ -133,7 +133,7 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
   const store = makeStore();
   const events = makeEvents(store);
   const app = createApp({
-    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    settings, events, jobs: makeJobs({ onError: () => {}, store, events, settings, deps: {} }),
     inspect: async () => info, freeCheck: async () => ({}),
     ledger: async () => ({ jobs: [
       { name: 'haikusmith.eth', stage: 'written', contextHash: contextHash(context), links: [{ label: 'HCS', href: 'https://hashscan.io/testnet/topic/0.0.11750936/message/8' }] },
@@ -172,7 +172,7 @@ test('profiles directory lists written names that still have a Glow-Up profile',
   const events = makeEvents(store);
   let ledgerCalls = 0;
   const app = createApp({
-    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    settings, events, jobs: makeJobs({ onError: () => {}, store, events, settings, deps: {} }),
     inspect: async () => info, freeCheck: async () => ({}),
     ledger: async () => {
       ledgerCalls++;

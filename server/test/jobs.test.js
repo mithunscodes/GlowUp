@@ -11,7 +11,7 @@ function setup({ payment = { ok: true, payer: '0.0.81234', amountHbar: '5', txHa
   const store = makeStore();
   const events = makeEvents(store);
   let t = clock;
-  const jobs = makeJobs({ store, events, settings, deps: { checkPayment: async () => payment }, now: () => t });
+  const jobs = makeJobs({ store, events, settings, deps: { checkPayment: async () => payment }, now: () => t, onError: () => {} });
   return { store, jobs, tick: (ms) => { t += ms; } };
 }
 
@@ -96,7 +96,7 @@ function interviewSetup({ offer = true, testOk = true, result } = {}) {
     testCall: async (args) => { calls.test = args; return testOk ? { ok: true, endpoint: args.endpoint, amount: '0.05 HBAR', amountHbar: '0.05', txId: '0.0.1@2.3', reply: 'ok' } : { ok: false, reason: 'no route' }; },
     runInterview: async (args) => { calls.interview = args; return result ?? { status: 'draft', verified: { lines: [], dropped: [{ text: 'x' }] }, records: { description: 'd' }, sources: [], removedFromSources: [], usage: { input_tokens: 10, output_tokens: 5 }, model: 'm' }; },
   };
-  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   return { store, jobs, calls };
 }
 
@@ -142,7 +142,7 @@ test('an error fails the job with a readable message', async () => {
   const { store, jobs } = interviewSetup();
   const { id } = jobs.openJob({ name: 'haikusmith.eth' });
   jobs.interview; // eslint quiet
-  const broken = makeJobs({ store, events: makeEvents(store), settings, deps: { gather: async () => { throw new Error('Sepolia timed out'); }, runInterview: async () => ({}) }, now: () => 0 });
+  const broken = makeJobs({ onError: () => {}, store, events: makeEvents(store), settings, deps: { gather: async () => { throw new Error('Sepolia timed out'); }, runInterview: async () => ({}) }, now: () => 0 });
   await broken.interview(id);
   assert.equal(store.get(id).status, 'failed');
   assert.equal(store.get(id).error, 'Sepolia timed out');
@@ -161,7 +161,7 @@ function approveSetup({ writePath = 'delegated', sig = true, hcsFails = false } 
     },
     hcs: { submit: async (m) => { if (hcsFails) throw new Error('busy'); sent.hcs = m; return { sequence: 7, link: 'https://hashscan.io/testnet/topic/0.0.9/message/7', ref: 'hcs:0.0.9/7' }; } },
   };
-  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   const { id } = jobs.openJob({ name: 'haikusmith.eth' });
   store.update(id, { status: 'draft', payment: { payer: '0.0.81234', amountHbar: '5', txHash: HASH, link: 'pay' } });
   return { store, jobs, id, sent };
@@ -250,7 +250,7 @@ test('expired unpaid jobs are swept, paid ones are kept', async () => {
 test('unpaid jobs are bounded: expired ones make room, live ones do not', () => {
   const store = makeStore();
   let t = 0;
-  const jobs = makeJobs({ store, events: makeEvents(store), settings, deps: {}, now: () => t, maxUnpaid: 2 });
+  const jobs = makeJobs({ onError: () => {}, store, events: makeEvents(store), settings, deps: {}, now: () => t, maxUnpaid: 2 });
   jobs.openJob({ name: 'a.eth' });
   jobs.openJob({ name: 'b.eth' });
   assert.throws(() => jobs.openJob({ name: 'c.eth' }), (e) => e.status === 503);
@@ -268,7 +268,7 @@ test('a finished interview posts a drafted receipt, so the payment is on the led
     runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: { description: 'd' }, sources: [], removedFromSources: [], model: 'm' }),
     hcs: { submit: async (r) => { posted.push(r); return { sequence: 9, link: 'https://hashscan.io/testnet/topic/0.0.9/message/9' }; } },
   };
-  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   const job = store.create({ name: 'bareagent.eth', status: 'paid', via: 'x402', log: [], payment: { payer: '0.0.81234', amountHbar: '5', txHash: '0.0.1@2.3' } });
   await jobs.interview(job.id);
   assert.equal(store.get(job.id).status, 'draft');
@@ -313,12 +313,12 @@ test('a receipt that failed to post is posted again on the next start', async ()
     runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'm' }),
     hcs,
   };
-  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   const job = store.create({ name: 'a.eth', status: 'paid', log: [], payment: { payer: '0.0.81234', amountHbar: '5' } });
   await jobs.interview(job.id);
   assert.equal(store.get(job.id).receiptPending, 'drafted');
   fail = false;
-  const again = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const again = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   assert.equal(again.recover(), 1);
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(posted.length, 1);
@@ -335,7 +335,7 @@ test('the interview keeps today\'s records and the write path for the review pag
     inspect: async () => ({ writePath: 'delegated' }),
     runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'm' }),
   };
-  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   const job = store.create({ name: 'haikusmith.eth', status: 'paid', log: [] });
   await jobs.interview(job.id);
   const out = jobs.get(job.id);
@@ -362,7 +362,7 @@ test('a failed paid job can be tried again, up to 3 times, without paying again'
     gather: async () => { if (fail) throw new Error('Sepolia timed out'); return { records: {}, sources: [] }; },
     runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: {}, sources: [], removedFromSources: [], model: 'm' }),
   };
-  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps, now: () => 0 });
   const job = store.create({ name: 'a.eth', status: 'paid', log: [], payment: { payer: '0.0.81234', amountHbar: '5' } });
   await jobs.interview(job.id);
   assert.equal(store.get(job.id).status, 'failed');
@@ -383,7 +383,7 @@ test('a failed paid job can be tried again, up to 3 times, without paying again'
 
 test('latestReceipt finds the newest written job for a name', () => {
   const store = makeStore();
-  const jobs = makeJobs({ store, events: makeEvents(store), settings, deps: {} });
+  const jobs = makeJobs({ onError: () => {}, store, events: makeEvents(store), settings, deps: {} });
   store.create({ name: 'a.eth', status: 'done', createdAt: 1, hcs: { link: 'old' } });
   store.create({ name: 'a.eth', status: 'done', createdAt: 2, hcs: { link: 'new' } });
   store.create({ name: 'a.eth', status: 'draft', createdAt: 3, hcsDrafted: { link: 'draft' } });
@@ -412,7 +412,7 @@ test('a receipt Hedera refused is posted later by retryReceipts, once', async ()
     if (fail) throw new Error('busy');
     return { sequence: 9, link: 'https://hashscan.io/testnet/topic/0.0.9/message/9', ref: 'hcs:0.0.9/9' };
   } };
-  const jobs = makeJobs({ store, events, settings, deps: { hcs }, now: () => 0 });
+  const jobs = makeJobs({ onError: () => {}, store, events, settings, deps: { hcs }, now: () => 0 });
   const { id } = jobs.openJob({ name: 'haikusmith.eth' });
   store.update(id, { status: 'done', receiptPending: 'written', payment: { payer: '0.0.81234', amountHbar: '5' } });
   assert.equal(await jobs.retryReceipts(), 0);
