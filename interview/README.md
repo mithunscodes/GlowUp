@@ -38,10 +38,12 @@ const records = buildRecords({ name, verified: edited, jobRef, avatar });
 - Only writes `description`, `avatar`, `header`, `agent-context`, `class`, `glowup`. Never `url`, `agent-endpoint[...]`, `payment-preference`, addresses.
 - A line survives only if a quote matches its source and every number and link in it is in a quote.
 - Source text that reads like orders to an AI is removed before the model sees it, and reported in `removedFromSources`.
-- Links from records are fetched with a guard: no private or local addresses, every redirect re-checked, 8 s timeout, 300 KB cap.
+- Links from records are fetched with a guard: no private, local, reserved or IPv6-embedded addresses; the connection goes only to the address that was checked (no DNS rebinding); every redirect is re-checked; 8 s timeout, 300 KB cap.
+- Every line stays on one line in `agent-context`, so no source or edit can add headings or front matter.
+- Without `ANTHROPIC_API_KEY`, `extractiveClient()` drafts by quoting the sources directly, and the same checks apply.
 
-## Not tested from the cloud
+## Checked on Sepolia
 
-`ens-read.js` (Sepolia reads) can't reach Sepolia from where it was written. Run `freeCheck({ name: 'haikusmith.eth' })` on a machine that can.
+`ens-read.js` has been run against Sepolia through the server's free check (`GET /api/names/haikusmith.eth`) and the end-to-end script (`scripts/e2e-local.mjs`).
 
 Tests: `npm test` (no network, fake chain/web/model).
