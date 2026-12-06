@@ -14,7 +14,7 @@ Record in Chrome with MetaMask on Hedera testnet and Sepolia. Keep HashScan and 
 
 ## 0:55–1:40 · Pay and watch the interview
 
-- Click **Glow it up · 5 HBAR** and confirm in MetaMask (Hedera testnet).
+- Click **Glow it up · 5 HBAR** and confirm in MetaMask (Hedera testnet). MetaMask shows 5.000… HBAR: "the extra tinybars tie this payment to this job, so nobody can claim it for theirs."
 - As the live log streams, read out:
   - "Payment confirmed on Hedera": the server checked it on the mirror node, not in the browser.
   - "Its endpoint asks 0.02 HBAR per call over x402".
@@ -41,9 +41,11 @@ Record in Chrome with MetaMask on Hedera testnet and Sepolia. Keep HashScan and 
 - Open **Ledger**. "Every job is a message on a public Hedera Consensus Service topic. Revenue counts outside payers only, so team tests show as costs."
 - Click through to the topic on HashScan.
 
-## 3:40–4:00 · Agents can hire Glow-Up too
+## 3:40–4:00 · Agents can hire Glow-Up too, with no human
 
-- Show `curl -i -X POST $URL/api/x402/glowup -d '{"name":"fxquoter.eth"}'`: HTTP 402 with the HBAR price.
+- In a terminal: `GLOWUP_ENV=… node scripts/agent-buys.mjs --server $URL --name bareagent.eth --payer AGENT2 --what "…" --who "…" --hire "…"`.
+  - It gets HTTP 402, signs an HBAR transfer with its own key, and Glow-Up settles it as its own x402 facilitator.
+  - Open the payment on HashScan, then the Ledger: the job is there, marked **agent, over x402**, before any owner has approved.
 - Show `/.well-known/agent-card.json` and glowup.eth's own records.
 - Close: "Glow-Up: profiles agents can trust, paid for and proven on Hedera, written to ENS."
 
@@ -54,5 +56,6 @@ Record in Chrome with MetaMask on Hedera testnet and Sepolia. Keep HashScan and 
 - [ ] `scripts/set-glowup-records.mjs --url … --send` run
 - [ ] fxquoter.eth still blank (don't run a job on it before recording)
 - [ ] The fxquoter.eth owner wallet (AGENT2 in the setup notes) is imported in MetaMask. Only the owner can approve.
-- [ ] MetaMask has at least 6 HBAR on Hedera testnet and some Sepolia ETH on the owner wallet
+- [ ] MetaMask has at least 6 HBAR on Hedera testnet and some Sepolia ETH on the owner wallet (AGENT2 also pays for the agent purchase at the end: about 5 HBAR more)
+- [ ] `node scripts/check-deploy.mjs $URL` passes
 - [ ] `ANTHROPIC_API_KEY` set on the server, so the draft is written by the model
