@@ -3,8 +3,9 @@
 import { send, readBody, cors, HttpError } from './http.js';
 import { FINISHED } from './events.js';
 import { grantTx, revokeTx } from './ens-tx.js';
+import { clientKey } from './ratelimit.js';
 
-export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [] }) {
+export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit }) {
   async function route(req, res, url) {
     const p = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     const method = req.method;
@@ -59,6 +60,11 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
     const url = new URL(req.url, 'http://glowup.local');
     try {
       if (cors(req, res, settings.allowedOrigins ?? [])) return;
+      // Limit the API, but never the live log (one long request per page).
+      if (limit && url.pathname.startsWith('/api/') && !url.pathname.endsWith('/events')) {
+        const r = limit(clientKey(req, settings.trustProxy));
+        if (!r.ok) return send(res, 429, { error: 'Too many requests: try again in a moment' }, { 'retry-after': String(r.retryAfter) });
+      }
       await route(req, res, url);
     } catch (err) {
       const status = err.status ?? 500;

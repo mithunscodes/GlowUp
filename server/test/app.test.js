@@ -76,3 +76,26 @@ test('site, CORS preflight, health and unknown API paths', async () => {
     assert.equal((await fetch(`${s.base}/api/nothing`)).status, 404);
   } finally { s.close(); }
 });
+
+test('the API answers 429 when one client asks too often', async () => {
+  const { makeRateLimiter } = await import('../ratelimit.js');
+  const store = makeStore();
+  const events = makeEvents(store);
+  const app = createApp({
+    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    inspect: async () => info, readRecords: async () => ({}), freeCheck: async () => ({}), ledger: async () => ({}),
+    serveSite: async (_p, res) => res.end('site'),
+    limit: makeRateLimiter({ burst: 2, perMinute: 1 }),
+  });
+  const server = http.createServer(app).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.equal((await fetch(`${base}/api/health`)).status, 200);
+    assert.equal((await fetch(`${base}/api/health`)).status, 200);
+    const third = await fetch(`${base}/api/health`);
+    assert.equal(third.status, 429);
+    assert.ok(Number(third.headers.get('retry-after')) > 0);
+    assert.equal((await fetch(`${base}/`)).status, 200, 'the website is not limited');
+  } finally { server.close(); }
+});

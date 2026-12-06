@@ -20,6 +20,7 @@ import { makeHcs } from './hcs.js';
 import { readTopic, summarize } from './ledger.js';
 import { makeTestCaller } from './testcall.js';
 import { createApp } from './app.js';
+import { makeRateLimiter } from './ratelimit.js';
 import { makeLocalFacilitator, makeResourceServer, makeSeller } from './x402-seller.js';
 import { makeX402Route, makePrepare, makeOnPaid } from './agent-routes.js';
 import { makeCardRoute } from './agent-card.js';
@@ -31,6 +32,7 @@ import { withDevRecords, loadDevRecords } from './dev-records.js';
 
 const env = loadEnv();
 const settings = readSettings(env);
+settings.trustProxy = env.GLOWUP_TRUST_PROXY === '1';
 settings.team = (env.GLOWUP_TEAM_PAYERS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -124,6 +126,7 @@ extraRoutes.push(makeDemoRoute({ agents: DEMO_AGENTS, publicUrl, sellers: demoSe
 
 const app = createApp({
   extraRoutes,
+  limit: makeRateLimiter({ perMinute: Number(env.GLOWUP_RATE_PER_MIN ?? 60), burst: 20 }),
   settings, jobs, events, inspect, ledger,
   writer: ensWriter?.address ?? settings.glowupAddress,
   readRecords: (name) => readRecordsRaw(name, READ_KEYS),
