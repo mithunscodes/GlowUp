@@ -385,3 +385,27 @@ test('two approvals sent at the same moment write only once', async () => {
   assert.match(failed.reason.message, /already being approved/);
   assert.equal(store.get(id).status, 'done');
 });
+
+test('a receipt Hedera refused is posted later by retryReceipts, once', async () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  let fail = true, submits = 0;
+  const hcs = { submit: async () => {
+    submits++;
+    await new Promise((r) => setTimeout(r, 5));
+    if (fail) throw new Error('busy');
+    return { sequence: 9, link: 'https://hashscan.io/testnet/topic/0.0.9/message/9', ref: 'hcs:0.0.9/9' };
+  } };
+  const jobs = makeJobs({ store, events, settings, deps: { hcs }, now: () => 0 });
+  const { id } = jobs.openJob({ name: 'haikusmith.eth' });
+  store.update(id, { status: 'done', receiptPending: 'written', payment: { payer: '0.0.81234', amountHbar: '5' } });
+  assert.equal(await jobs.retryReceipts(), 0);
+  assert.equal(store.get(id).receiptPending, 'written');
+  fail = false;
+  const [a, b] = await Promise.all([jobs.retryReceipts(), jobs.retryReceipts()]);
+  assert.equal(a + b, 1, 'two retries at once post it once');
+  assert.equal(submits, 2);
+  assert.equal(store.get(id).receiptPending, undefined);
+  assert.equal(store.get(id).hcs.sequence, 9);
+  assert.equal(await jobs.retryReceipts(), 0);
+});

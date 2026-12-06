@@ -23,8 +23,12 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
   const running = new Set();
 
   // Post the job's receipt to the public HCS topic. A failure only logs a warning.
+  const posting = new Set();
   async function postReceipt(id, stage) {
     if (!hcs) return null;
+    const key = `${id}:${stage}`;
+    if (posting.has(key)) return null; // already on its way
+    posting.add(key);
     try {
       const posted = await hcs.submit(jobReceipt(store.get(id), { stage }));
       store.update(id, { ...(stage === 'drafted' ? { hcsDrafted: posted } : { hcs: posted }), receiptPending: undefined });
@@ -35,7 +39,16 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       store.update(id, { receiptPending: stage });
       events.log(id, { text: `Couldn't post the receipt to Hedera yet: ${e.message}`, kind: 'warn' });
       return null;
+    } finally {
+      posting.delete(key);
     }
+  }
+
+  // Tries again to post receipts that Hedera didn't take, while the server runs.
+  async function retryReceipts() {
+    const pending = store.all().filter((j) => j.receiptPending && !['paid', 'interviewing'].includes(j.status));
+    const posted = await Promise.all(pending.map((j) => postReceipt(j.id, j.receiptPending)));
+    return posted.filter(Boolean).length;
   }
 
   function mustGet(id) {
@@ -311,7 +324,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return done.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]?.hcs.link ?? null;
   }
 
-  return { latestReceipt, retry, recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+  return { latestReceipt, retryReceipts, retry, recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function priceText(offer) {

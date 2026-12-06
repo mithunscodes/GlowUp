@@ -79,6 +79,10 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
     const n = jobs.sweep();
     if (n) console.log(`Swept ${n} expired unpaid job(s)`);
   }, 60 * 60 * 1000).unref();
+  // Receipts Hedera didn't take the first time: try again every 5 minutes.
+  const receipts = setInterval(() => {
+    jobs.retryReceipts().then((n) => { if (n) console.log(`Posted ${n} receipt(s) that had failed before`); }, () => {});
+  }, 5 * 60 * 1000).unref();
 
   const ledger = settings.topicId
     ? cachedLedger(async () => summarize(await readTopic({ mirror, topicId: settings.topicId }), { topicId: settings.topicId, team: settings.team }))
@@ -159,6 +163,6 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   if (hcs) modes.push('HCS on');
   if (testCall) modes.push('test calls on');
   if (modelClient) modes.push('drafting without a model: no ANTHROPIC_API_KEY');
-  const close = () => { clearInterval(sweeper); store.flush(); hcs?.close(); };
+  const close = () => { clearInterval(sweeper); clearInterval(receipts); store.flush(); hcs?.close(); };
   return { server, settings, store, close, describe: modes.join(', ') };
 }
