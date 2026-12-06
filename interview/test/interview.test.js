@@ -277,8 +277,11 @@ test("Glow-Up's own earlier profile is not used as evidence when it interviews a
   const records = { description: 'Writes haiku.', 'agent-context': old, glowup: 'hcs:0.0.1/2', class: 'Agent' };
   const { sources } = await gatherSources({ name: 'h.eth', readRecords: async () => records, safeFetch: async () => { throw new Error('offline'); } });
   const rec = sources.find((s) => s.kind === 'records');
-  assert.match(rec.text, /description: Writes haiku\./);
-  assert.doesNotMatch(rec.text, /agent-context|glowup|paid test call/);
+  assert.doesNotMatch(rec.text, /agent-context|glowup|paid test call|Writes haiku/, 'the description Glow-Up wrote is left out too');
+  assert.match(rec.text, /class: Agent/);
+  // A description the owner changed since is theirs again.
+  const changed = await gatherSources({ name: 'h.eth', readRecords: async () => ({ ...records, description: 'Writes haiku and limericks.' }), safeFetch: async () => { throw new Error('offline'); } });
+  assert.match(changed.sources.find((s) => s.kind === 'records').text, /limericks/);
   // Someone else's agent-context (not by Glow-Up) is still the agent's own words.
   const theirs = await gatherSources({ name: 'h.eth', readRecords: async () => ({ 'agent-context': 'I translate legal documents.' }), safeFetch: async () => { throw new Error('offline'); } });
   assert.match(theirs.sources.find((s) => s.kind === 'records').text, /translate legal documents/);

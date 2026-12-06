@@ -126,9 +126,11 @@ export async function gatherSources({ name, readRecords, safeFetch, ownerAnswers
   const records = (await readRecords(name, READ_KEYS).catch((e) => { notes.push(`could not read records: ${e.message}`); return {}; })) ?? {};
   // Glow-Up's own earlier profile is not evidence about the agent: quoting it
   // would only repeat Glow-Up. Leave it out, and its job reference too.
-  const ownProfile = parseAgentContext(records['agent-context']) != null;
+  // The same goes for a description that is still the one Glow-Up wrote.
+  const own = parseAgentContext(records['agent-context']);
+  const ownWords = (k, v) => own && (k === 'agent-context' || (k === 'description' && String(v).trim() === String(own.description ?? '').trim()));
   const recordLines = Object.entries(records)
-    .filter(([k, v]) => v && k !== 'avatar' && k !== 'header' && k !== 'glowup' && !(k === 'agent-context' && ownProfile))
+    .filter(([k, v]) => v && k !== 'avatar' && k !== 'header' && k !== 'glowup' && !ownWords(k, v))
     .map(([k, v]) => `${k}: ${v}`);
   if (recordLines.length) add(sources, { kind: 'records', title: `ENS records on ${name}`, origin: name, raw: recordLines.join('\n') });
 
