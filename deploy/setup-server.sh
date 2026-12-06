@@ -24,11 +24,15 @@ if ! command -v caddy >/dev/null; then
   sudo apt-get install -y caddy
 fi
 command -v pm2 >/dev/null || sudo npm install -g pm2
+# Keep pm2's logs from filling the small disk.
+pm2 describe pm2-logrotate >/dev/null 2>&1 || { pm2 install pm2-logrotate >/dev/null && pm2 set pm2-logrotate:max_size 10M >/dev/null && pm2 set pm2-logrotate:retain 5 >/dev/null; }
 
 [ -d "$APP_DIR/.git" ] || git clone https://github.com/mithunscodes/GlowUp.git "$APP_DIR"
 cd "$APP_DIR"
 git pull --ff-only
 npm ci
+# Don't replace a running server with code whose tests fail (they need no network or keys).
+npm test >/dev/null || { echo "Tests failed: not deploying this version"; exit 1; }
 npm run build
 
 if [ ! -f "$HOME/glowup.env" ]; then
@@ -44,4 +48,10 @@ sudo env PATH="$PATH:/usr/bin" pm2 startup systemd -u "$USER" --hp "$HOME" >/dev
 
 sed "s/{HOST}/$HOST/" deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
 sudo systemctl reload caddy || sudo systemctl restart caddy
+
+for i in $(seq 1 15); do
+  curl -sf http://localhost:8787/api/health >/dev/null && break
+  [ "$i" = 15 ] && { echo "Glow-Up did not answer on :8787: see pm2 logs glowup"; exit 1; }
+  sleep 2
+done
 echo "Glow-Up: https://$HOST"
