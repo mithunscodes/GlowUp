@@ -237,3 +237,23 @@ test('unpaid jobs are bounded: expired ones make room, live ones do not', () => 
   jobs.openJob({ name: 'c.eth' });
   assert.equal(store.all().filter((j) => j.status === 'awaiting_payment').length, 1);
 });
+
+test('a finished interview posts a drafted receipt, so the payment is on the ledger before approval', async () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  const posted = [];
+  const deps = {
+    gather: async () => ({ records: {}, sources: [] }),
+    runInterview: async () => ({ status: 'draft', verified: { lines: [], dropped: [] }, records: { description: 'd' }, sources: [], removedFromSources: [], model: 'm' }),
+    hcs: { submit: async (r) => { posted.push(r); return { sequence: 9, link: 'https://hashscan.io/testnet/topic/0.0.9/message/9' }; } },
+  };
+  const jobs = makeJobs({ store, events, settings, deps, now: () => 0 });
+  const job = store.create({ name: 'bareagent.eth', status: 'paid', via: 'x402', log: [], payment: { payer: '0.0.81234', amountHbar: '5', txHash: '0.0.1@2.3' } });
+  await jobs.interview(job.id);
+  assert.equal(store.get(job.id).status, 'draft');
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].stage, 'drafted');
+  assert.equal(posted[0].via, 'x402');
+  assert.equal(posted[0].revenueHbar, '5');
+  assert.equal(store.get(job.id).hcsDrafted.sequence, 9);
+});

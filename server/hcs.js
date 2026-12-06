@@ -6,10 +6,14 @@ import { HEDERA } from './config.js';
 export const RECEIPT_VERSION = 1;
 
 // Keep receipts small and free of personal data: addresses, names, hashes, amounts.
-export function jobReceipt(job, { now = new Date() } = {}) {
+// stage: 'drafted' once paid and interviewed (revenue and test-call cost are final),
+// 'written' once the owner approved. The ledger keeps the latest receipt per job.
+export function jobReceipt(job, { now = new Date(), stage = 'written' } = {}) {
   return {
     v: RECEIPT_VERSION,
     type: 'job',
+    stage,
+    via: job.via ?? 'web',
     at: now.toISOString(),
     job: job.id,
     name: job.name,

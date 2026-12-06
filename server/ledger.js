@@ -30,7 +30,14 @@ const tb = (hbar) => { try { return hbarToTinybar(hbar ?? '0'); } catch { return
 
 export function summarize(messages, { topicId, team = [] } = {}) {
   const teamSet = new Set(team);
-  const jobs = messages.filter((m) => m.type === 'job').map((m) => {
+  // A job can post twice (drafted, then written): keep its latest receipt.
+  const latest = new Map();
+  for (const m of messages.filter((x) => x.type === 'job')) {
+    const key = m.job ?? `seq:${m.sequence}`;
+    const prev = latest.get(key);
+    if (!prev || (m.sequence ?? 0) > (prev.sequence ?? 0)) latest.set(key, m);
+  }
+  const jobs = [...latest.values()].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).map((m) => {
     const isTeam = m.team || teamSet.has(m.payer);
     const revenue = isTeam ? 0n : tb(m.revenueHbar);
     const costs = tb(m.costs?.testCallHbar);
@@ -41,6 +48,7 @@ export function summarize(messages, { topicId, team = [] } = {}) {
     return {
       at: Date.parse(m.at) || Math.round(Number(m.consensusAt) * 1000),
       name: m.name, payer: m.payer, team: !!isTeam,
+      stage: m.stage ?? 'written', via: m.via ?? 'web',
       revenueHbar: tinybarToHbar(revenue), costsHbar: tinybarToHbar(costs),
       modelUsd: m.costs?.modelUsd ?? '0', sepoliaGasEth: m.costs?.sepoliaGasEth ?? '0',
       links, _rev: revenue, _cost: costs,
@@ -50,6 +58,8 @@ export function summarize(messages, { topicId, team = [] } = {}) {
   const costs = jobs.reduce((n, j) => n + j._cost, 0n);
   const margin = revenue - costs;
   const outsidePayers = new Set(jobs.filter((j) => !j.team && j._rev > 0n).map((j) => j.payer)).size;
+  const teamJobs = jobs.filter((j) => j.team).length;
+  const agentJobs = jobs.filter((j) => j.via === 'x402').length;
   const modelUsd = jobs.reduce((n, j) => n + Number(j.modelUsd || 0), 0);
   return {
     revenueHbar: tinybarToHbar(revenue),
@@ -57,6 +67,9 @@ export function summarize(messages, { topicId, team = [] } = {}) {
     marginHbar: margin < 0n ? `-${tinybarToHbar(-margin)}` : tinybarToHbar(margin),
     modelUsd: modelUsd.toFixed(2),
     outsidePayers,
+    outsideJobs: jobs.length - teamJobs,
+    teamJobs,
+    agentJobs,
     topicLink: `${HEDERA.hashscan}/topic/${topicId}`,
     jobs: jobs.reverse().map(({ _rev, _cost, ...j }) => j),
   };

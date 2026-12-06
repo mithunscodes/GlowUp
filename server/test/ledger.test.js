@@ -36,3 +36,21 @@ test('a loss shows as a negative margin', () => {
   const s = summarize([{ type: 'job', sequence: 2, payer: '0.0.1', team: true, revenueHbar: '5', costs: { testCallHbar: '0.5' } }], { topicId: '0.0.9' });
   assert.equal(s.marginHbar, '-0.5');
 });
+
+test('a job that posts drafted, then written, counts once; agents and team are split out', () => {
+  const s = summarize([
+    { type: 'job', sequence: 5, job: 'j1', stage: 'drafted', via: 'x402', name: 'bareagent.eth', payer: '0.0.81234', revenueHbar: '5', costs: { testCallHbar: '0.05' } },
+    { type: 'job', sequence: 6, job: 'j2', stage: 'drafted', name: 'haikusmith.eth', payer: '0.0.70001', revenueHbar: '5', costs: {} },
+    { type: 'job', sequence: 7, job: 'j1', stage: 'written', via: 'x402', name: 'bareagent.eth', payer: '0.0.81234', revenueHbar: '5', costs: { testCallHbar: '0.05' }, writeTx: '0xab' },
+  ], { topicId: '0.0.9', team: ['0.0.70001'] });
+  assert.equal(s.jobs.length, 2);
+  assert.equal(s.revenueHbar, '5');
+  assert.equal(s.costsHbar, '0.05');
+  assert.equal(s.outsideJobs, 1);
+  assert.equal(s.teamJobs, 1);
+  assert.equal(s.agentJobs, 1);
+  const j1 = s.jobs.find((j) => j.name === 'bareagent.eth');
+  assert.equal(j1.stage, 'written');
+  assert.equal(j1.via, 'x402');
+  assert.ok(j1.links.some((l) => l.label === 'ENS write'));
+});

@@ -20,6 +20,20 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
   const { checkPayment, gather, testCall, runInterview, inspect, verifyApproval, ensWriter, hcs } = deps;
   const running = new Set();
 
+  // Post the job's receipt to the public HCS topic. A failure only logs a warning.
+  async function postReceipt(id, stage) {
+    if (!hcs) return null;
+    try {
+      const posted = await hcs.submit(jobReceipt(store.get(id), { stage }));
+      store.update(id, stage === 'written' ? { hcs: posted } : { hcsDrafted: posted });
+      events.log(id, { text: `Receipt posted to the public ledger (message ${posted.sequence})`, link: posted.link });
+      return posted;
+    } catch (e) {
+      events.log(id, { text: `Couldn't post the receipt to Hedera yet: ${e.message}`, kind: 'warn' });
+      return null;
+    }
+  }
+
   function mustGet(id) {
     const job = store.get(id);
     if (!job) throw new HttpError(404, 'No such job');
@@ -147,6 +161,8 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
         if (String(out.model ?? '').startsWith('extractive')) j.extractive = true;
         j.costs = { ...j.costs, modelTokens: out.usage ? (out.usage.input_tokens ?? 0) + (out.usage.output_tokens ?? 0) : 0, model: out.model };
       });
+      // Paid and interviewed: the money is on the books now, even if the owner never approves.
+      await postReceipt(id, 'drafted');
       log({ text: String(out.model ?? '').startsWith('extractive') ? 'Draft ready (quoted straight from the sources: no model on this server)' : 'Draft ready for the owner to review' });
     } catch (e) {
       store.update(id, { status: 'failed', error: e.message });
@@ -195,17 +211,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     }
 
     store.update(id, { status: 'done', mode, written: fields, writeTx, grantTx: grantTx ?? null, signer });
-    let hcsLink = null;
-    if (hcs) {
-      try {
-        const posted = await hcs.submit(jobReceipt(store.get(id)));
-        hcsLink = posted.link;
-        store.update(id, { hcs: posted });
-        log({ text: `Receipt posted to the public ledger (message ${posted.sequence})`, link: posted.link });
-      } catch (e) {
-        log({ text: `Couldn't post the receipt to Hedera yet: ${e.message}`, kind: 'warn' });
-      }
-    }
+    const hcsLink = (await postReceipt(id, 'written'))?.link ?? null;
     store.update(id, (j) => {
       j.links = {
         payment: j.payment?.link ?? null,
