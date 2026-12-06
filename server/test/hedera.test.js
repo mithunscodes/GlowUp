@@ -64,3 +64,11 @@ test('with an exact amount, only the payment for this job counts', async () => {
   assert.match((await checkPayment(args(ok, { exactHbar: '5.00012345' }))).error, /asks exactly 5.00012345 HBAR/);
   assert.match((await checkPayment(args({ ...ok, amount: 500099999 }, { exactHbar: '5.00012345' }))).error, /asks exactly/);
 });
+
+test('HBAR amounts that are not plain decimals are refused', () => {
+  for (const bad of ['-1', '1e3', '0x10', ' 5', 'five', '']) assert.throws(() => hbarToTinybar(bad), /Bad HBAR amount/, bad);
+  assert.equal(hbarToTinybar('5.'), 500000000n);
+  assert.equal(tinybarToHbar(505602200n), '5.056022');
+  assert.equal(tinybarToHbar(1n), '0.00000001');
+  assert.equal(tinybarToHbar(0n), '0');
+});

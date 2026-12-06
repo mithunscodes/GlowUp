@@ -14,3 +14,10 @@ test('unknown models, no model, and overrides', () => {
   assert.equal(parseRates('x'), null);
   assert.equal(parseRates('-1,2'), null);
 });
+
+test('a dated model id is priced as its model, and cache writes cost a quarter more', () => {
+  assert.equal(modelCostUsd('claude-opus-5-5-20261201', { input_tokens: 10_000, output_tokens: 2_000 }), '0.0800');
+  assert.equal(modelCostUsd('claude-opus-5-5', { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 100_000 }), '0.5000');
+  assert.equal(parseRates(' 3 , 15 ')?.join(), '3,15');
+  assert.equal(parseRates(''), null);
+});
