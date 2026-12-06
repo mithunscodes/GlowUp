@@ -34,4 +34,5 @@ IP="$(aws lightsail get-static-ip --static-ip-name "$NAME-ip" --query staticIp.i
 echo "Server $IP: waiting for SSH…"
 until ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "ubuntu@$IP" true 2>/dev/null; do sleep 5; done
 ssh -i "$KEY" "ubuntu@$IP" "git clone -q https://github.com/mithunscodes/GlowUp.git 2>/dev/null || true; bash GlowUp/deploy/setup-server.sh $IP"
-echo "Next: copy the keys:  scp -i $KEY <your .env> ubuntu@$IP:glowup.env  then  ssh -i $KEY ubuntu@$IP 'cd GlowUp && pm2 restart glowup --update-env'"
+echo "Next: copy the keys:  scp -i $KEY <your .env> ubuntu@$IP:glowup.env"
+echo "then run the setup again (it adds GLOWUP_PUBLIC_URL and restarts):  ssh -i $KEY ubuntu@$IP 'bash GlowUp/deploy/setup-server.sh $IP'"
