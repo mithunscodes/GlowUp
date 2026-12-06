@@ -39,3 +39,13 @@ test('rejects an approval with nothing to write', async () => {
   out = await verifyApproval({ ...base, signature, fields: { description: '  ', class: '' } });
   assert.match(out.error, /nothing to write/);
 });
+
+test('the signed fingerprint ignores key order but not values, nesting or types', async () => {
+  const { fieldsHash, approvalMessage } = await import('../../shared/approval.js');
+  const a = fieldsHash({ description: 'Writes haiku', class: 'Agent' });
+  assert.equal(fieldsHash({ class: 'Agent', description: 'Writes haiku' }), a);
+  assert.notEqual(fieldsHash({ class: 'Agent', description: 'Writes haiku.' }), a);
+  assert.notEqual(fieldsHash({ n: '1' }), fieldsHash({ n: 1 }));
+  assert.notEqual(fieldsHash({ a: { b: 'c' } }), fieldsHash({ 'a.b': 'c' }));
+  assert.match(approvalMessage({ jobId: 'j1', name: 'x.eth', fields: { class: 'Agent' } }), /^Glow-Up approve j1 x\.eth 0x[0-9a-f]{64}$/);
+});
