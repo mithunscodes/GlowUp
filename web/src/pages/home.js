@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { connect, payHbar, short } from '../wallet.js';
 import { app, RESOLVER_TEXT, PATH_TEXT, esc, setBusy, showError, recordsTable } from '../ui.js';
 
-export function home() {
+export function home(checkName) {
   app.innerHTML = `
     <section class="hero">
       <h1>Give any agent's ENS name a profile people can trust.</h1>
@@ -39,12 +39,19 @@ export function home() {
     document.getElementById('check-error').innerHTML = '';
     try {
       renderCheck(await api.checkName(name));
+      // A link to this check that can be shared; replaceState doesn't reload the page.
+      history.replaceState(null, '', `#/check/${encodeURIComponent(name)}`);
     } catch (err) {
       showError('#check-error', err);
     } finally {
       setBusy(button, false);
     }
   });
+  if (checkName) {
+    const form = document.getElementById('check');
+    form.elements.name.value = checkName;
+    form.requestSubmit(form.querySelector('button'));
+  }
 }
 
 function renderCheck(info) {

@@ -12,6 +12,8 @@ function route() {
   if (page === 'ledger') return ledger();
   if (page === 'agents') return agentsPage();
   if (page === 'profile' && id) return profilePage(decodeURIComponent(id));
+  // #/check/name.eth opens the home page and runs the free check on that name.
+  if (page === 'check' && id) return home(decodeURIComponent(id));
   return home();
 }
 window.addEventListener('hashchange', route);

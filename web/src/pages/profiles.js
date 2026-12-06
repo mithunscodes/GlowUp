@@ -25,7 +25,7 @@ export async function profilePage(name) {
         <li><a href="#/agents">All agents with a Glow-Up profile</a></li>
       </ul>`;
   } catch (err) {
-    box.innerHTML = `<p>${esc(err.message)}</p><p><a href="#/">Check it free and give it a glow-up</a></p>`;
+    box.innerHTML = `<p>${esc(err.message)}</p><p><a href="#/check/${encodeURIComponent(name)}">Check ${esc(name)} free and give it a glow-up</a></p>`;
   }
 }
 
