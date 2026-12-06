@@ -187,3 +187,14 @@ test('a Hedera hiccup does not undo a finished write', async () => {
   assert.equal(store.get(id).status, 'done');
   assert.ok(store.get(id).log.some((l) => /Couldn't post the receipt/.test(l.text)));
 });
+
+test('an x402 payment opens a paid job and starts the interview', async () => {
+  const { store, jobs, calls } = interviewSetup({ offer: false });
+  const job = jobs.openPaidJob({ name: 'FxQuoter.eth', payment: { payer: '0.0.81234', txId: '0.0.81234@1.2', amountHbar: '5' } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(job.via, 'x402');
+  assert.equal(store.get(job.id).status, 'draft');
+  assert.equal(calls.interview.name, 'fxquoter.eth');
+  assert.match(store.get(job.id).log[0].text, /over x402 by 0.0.81234/);
+  assert.throws(() => jobs.openPaidJob({ name: 'nope', payment: {} }), /\.eth/);
+});

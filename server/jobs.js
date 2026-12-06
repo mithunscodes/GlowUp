@@ -64,6 +64,21 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return { ok: true, status: 'paid' };
   }
 
+  // An agent paid over x402: the payment is already settled, so start at once.
+  function openPaidJob({ name, answers, payment }) {
+    const clean = String(name ?? '').trim().toLowerCase();
+    if (!NAME_RE.test(clean)) throw new HttpError(400, 'Give an ENS name ending in .eth');
+    const job = store.create({
+      name: clean, status: 'paid', via: 'x402', priceHbar: settings.priceHbar,
+      answers: answers && typeof answers === 'object' ? pickAnswers(answers) : undefined,
+      payment: { payer: payment.payer, txHash: payment.txId, amountHbar: payment.amountHbar, link: payment.txId ? `${HEDERA.hashscan}/transaction/${payment.txId}` : null },
+      team: (settings.team ?? []).includes(payment.payer),
+    });
+    events.log(job.id, { text: `Paid ${payment.amountHbar} HBAR over x402 by ${payment.payer}`, kind: 'paid', link: job.payment.link });
+    start(job.id);
+    return job;
+  }
+
   function start(id) {
     if (!runInterview || running.has(id)) return null;
     running.add(id);
@@ -189,7 +204,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return reply;
   }
 
-  return { mustGet, openJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+  return { mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function pickAnswers(a) {
