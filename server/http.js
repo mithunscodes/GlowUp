@@ -10,8 +10,16 @@ export class HttpError extends Error {
   }
 }
 
+// Sent with every reply. The page only talks to its own API; MetaMask is an extension, so it needs nothing here.
+export const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+};
+export const SITE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
 export function send(res, status, body, headers = {}) {
-  res.writeHead(status, { 'content-type': 'application/json', ...headers });
+  res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json', ...headers });
   res.end(JSON.stringify(body));
 }
 
@@ -72,6 +80,8 @@ export function makeSiteServer(distDir) {
     }
     const immutable = file.includes(`${path.sep}assets${path.sep}`);
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      ...(path.extname(file) === '.html' ? { 'content-security-policy': SITE_CSP } : {}),
       'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
       'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
     });

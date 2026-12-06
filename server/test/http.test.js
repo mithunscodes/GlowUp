@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { readBody, makeSiteServer, cors, HttpError } from '../http.js';
+import { readBody, makeSiteServer, cors, HttpError, send } from '../http.js';
 
 function fakeRes() {
   return {
@@ -46,4 +46,22 @@ test('cors allows only listed origins and answers preflight', () => {
   assert.equal(cors({ method: 'OPTIONS', headers: { origin: 'https://glowup.app' } }, res, ['https://glowup.app']), true);
   assert.equal(res.status, 204);
   assert.equal(res.headers['access-control-allow-origin'], 'https://glowup.app');
+});
+
+test('replies carry security headers, and pages carry a CSP', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'site-'));
+  mkdirSync(path.join(dir, 'assets'));
+  writeFileSync(path.join(dir, 'index.html'), '<p>home</p>');
+  writeFileSync(path.join(dir, 'assets', 'a.js'), 'x()');
+  const serve = makeSiteServer(dir);
+  let res = fakeRes(); await serve('/', res);
+  assert.equal(res.headers['x-content-type-options'], 'nosniff');
+  assert.equal(res.headers['x-frame-options'], 'DENY');
+  assert.match(res.headers['content-security-policy'], /frame-ancestors 'none'/);
+  assert.match(res.headers['content-security-policy'], /connect-src 'self'/);
+  res = fakeRes(); await serve('/assets/a.js', res);
+  assert.equal(res.headers['content-security-policy'], undefined);
+  res = fakeRes(); send(res, 200, { ok: true });
+  assert.equal(res.headers['x-content-type-options'], 'nosniff');
+  assert.equal(res.headers['content-type'], 'application/json');
 });
