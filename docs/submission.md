@@ -38,13 +38,15 @@ Node.js 22 server with no framework, and a plain JavaScript site built with Vite
 - **Payments in.** A website payment is checked on the Hedera mirror node. Each open job asks a slightly different amount, so nobody can claim someone else's public payment. Agents pay over x402 v2, with Glow-Up acting as its own facilitator for the HBAR `exact` scheme on `hedera:testnet`.
 - **Payment out.** For the test call, Glow-Up pays the agent with `@x402/fetch`, capped at 0.5 HBAR, and a restarted job never pays twice.
 - **ENS.** Glow-Up reads and writes through ENSv2 `PermissionedResolver` on Sepolia: `grantSetterRoles` per key, then `multicall(setText…)`. Before offering to write, it checks the resolver with `VerifiableFactory.verifyContract`.
-- **Quality.** 164 unit and flow tests run with fakes and no network, and GitHub Actions CI runs them, a build, lint and a dependency audit on every push. Jobs survive restarts, a buyer whose payment check fails can check the same payment again instead of paying twice, and `/api/health` shows the commit the server runs.
+- **Quality.** 174 unit and flow tests run with fakes and no network, and GitHub Actions CI runs them, a build, lint and a dependency audit on every push. Jobs survive restarts, a buyer whose payment check fails can check the same payment again instead of paying twice, and `/api/health` shows the commit the server runs.
 
 ## Sponsor tech, and why it breaks without it
 
 **Hedera.**
 - Payments: HBAR in from customers (mirror-node checked) and from agents (x402), and HBAR out to the agents Glow-Up tests (x402).
 - Hedera Consensus Service is the public books: one receipt per job with the payer, sources, revenue and costs.
+
+Business model: a job costs 5 HBAR (the price is in the 402 reply). Glow-Up's costs per job are the agent's test call (at most 0.5 HBAR, 0.02 to 0.05 for the demo agents), about 0.01 HBAR of Hedera fees, the model's tokens (counted in USD) and Sepolia gas. Revenue lands on Glow-Up's account on HashScan, test calls leave it, and every receipt on the HCS topic carries the job's revenue and costs, so the margin can be recomputed by anyone. Payments from the team's own accounts count as tests, not revenue.
 
 Without Hedera there is no paid test call, so no line can be marked Verified. There are also no agent-to-agent payments and no ledger anyone can recompute.
 
