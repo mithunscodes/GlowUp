@@ -53,10 +53,10 @@ function home() {
       <h1>Give any agent's ENS name a profile people can trust.</h1>
       <p class="lede">Glow-Up interviews the agent, pays to test its endpoint, and writes what it finds to ENS. Every line says where it came from. Nothing is written until the owner approves.</p>
       <form id="check" class="check">
-        <input id="name" name="name" placeholder="youragent.eth" autocomplete="off" spellcheck="false" required />
+        <input id="name" name="name" aria-label="Your agent's ENS name" placeholder="youragent.eth" autocomplete="off" spellcheck="false" required />
         <button type="submit">Check it free</button>
       </form>
-      <div id="check-error"></div>
+      <div id="check-error" role="alert"></div>
       <p id="recent" class="fine"></p>
     </section>
     <section id="result"></section>`;
@@ -140,7 +140,7 @@ async function startJob(info, button) {
 let events;
 
 async function jobPage(id) {
-  app.innerHTML = `<section class="job"><div id="job-head"></div><div id="log-wrap" class="card"><h3>Live interview</h3><ol id="log" class="log"></ol></div><div id="job-body"></div></section>`;
+  app.innerHTML = `<section class="job"><div id="job-head"></div><div id="log-wrap" class="card"><h3>Live interview</h3><ol id="log" class="log" aria-live="polite"></ol></div><div id="job-body"></div></section>`;
   const job = await api.job(id).catch((err) => { app.innerHTML = `<p class="error">${esc(err.message)}</p>`; return null; });
   if (!job) return;
   renderHead(job);
@@ -264,7 +264,7 @@ function renderDraft(job, body) {
       <div class="card before"><h3>Before</h3>${recordsTable(job.before)}</div>
       <form id="draft" class="card after">
         <h3>After <span class="muted">(edit anything; edited lines become "Owner says")</span></h3>
-        ${job.draft.records.avatar ? `<img class="avatar" alt="avatar" src="${esc(job.draft.records.avatar)}" />` : ''}
+        ${job.draft.records.avatar ? `<img class="avatar" alt="Avatar of ${esc(job.name)}" src="${esc(job.draft.records.avatar)}" />` : ''}
         <label class="desc">Bio
           <textarea name="description" maxlength="280" data-original="${esc(v.description?.text ?? '')}">${esc(v.description?.text ?? '')}</textarea>
           ${v.description ? `<span class="chip">${esc(v.description.label)}</span>` : ''}
@@ -273,9 +273,9 @@ function renderDraft(job, body) {
           <h4>${SECTION_NAMES[section]}</h4>
           ${lines.map((l) => `
             <div class="line">
-              <input data-line="${l.i}" data-original="${esc(l.text)}" value="${esc(l.text)}" maxlength="160" />
+              <input data-line="${l.i}" aria-label="${esc(SECTION_NAMES[section])}: profile line" data-original="${esc(l.text)}" value="${esc(l.text)}" maxlength="160" />
               <span class="chip ${l.label === 'Verified' ? 'good' : ''}" title="${esc(l.evidence.map((e) => `“${e.quote}”`).join('\n'))}">${esc(l.label)}</span>
-              <button type="button" class="x" title="Remove this line">✕</button>
+              <button type="button" class="x" title="Remove this line" aria-label="Remove this line">✕</button>
             </div>`).join('')}`).join('')}
         ${v.dropped?.length ? `<details><summary>${v.dropped.length} line${v.dropped.length > 1 ? 's' : ''} cut because no source backs ${v.dropped.length > 1 ? 'them' : 'it'}</summary><ul>${v.dropped.map((d) => `<li><s>${esc(d.text)}</s> <span class="muted">${esc(d.reason)}</span></li>`).join('')}</ul></details>` : ''}
         ${job.draft.removedFromSources?.length ? `<p class="warn-box">Glow-Up ignored ${job.draft.removedFromSources.length} sentence${job.draft.removedFromSources.length > 1 ? 's' : ''} in this agent's pages that tried to give instructions to an AI.</p>` : ''}
