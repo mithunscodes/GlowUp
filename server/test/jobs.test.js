@@ -321,3 +321,14 @@ test('the interview keeps today\'s records and the write path for the review pag
   assert.equal(out.writePath, 'delegated');
   assert.deepEqual(out.before, { description: 'haiku bot' });
 });
+
+test('delegated approve without a grant transaction, when Glow-Up already holds the roles', async () => {
+  const { store, jobs, id, sent } = approveSetup();
+  await jobs.approve(id, { fields, mode: 'delegated', signature: '0x12', signer: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc' });
+  assert.equal(sent.grant, undefined);
+  assert.ok(sent.write);
+  assert.equal(store.get(id).status, 'done');
+  assert.ok(store.get(id).log.some((l) => /already has permission/.test(l.text)));
+  const again = approveSetup();
+  await assert.rejects(again.jobs.approve(again.id, { fields, mode: 'delegated', signature: '0x12', signer: '0x5Dc62862693CCb4Ced379Efb5a2bdA763431a7dc', grantTx: 'nope' }), (e) => e.status === 400);
+});

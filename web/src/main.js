@@ -305,8 +305,10 @@ async function approve(job, form, mode, button) {
     let grantTx;
     if (mode === 'delegated') {
       const { tx } = await api.grant(job.name, Object.keys(fields));
-      button.textContent = 'Sign the permission (Sepolia)…';
-      grantTx = await sendSepolia(from, tx);
+      if (tx) {
+        button.textContent = 'Sign the permission (Sepolia)…';
+        grantTx = await sendSepolia(from, tx);
+      }
     }
     button.textContent = 'Sign your approval…';
     const signature = await signText(from, approvalMessage({ jobId: job.id, name: job.name, fields }));

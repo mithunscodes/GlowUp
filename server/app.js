@@ -6,7 +6,7 @@ import { grantTx, revokeTx } from './ens-tx.js';
 import { clientKey } from './ratelimit.js';
 import { cleanName } from './names.js';
 
-export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {} }) {
+export function createApp({ settings, jobs, events, inspect, freeCheck, readRecords, ledger, writer, serveSite, extraRoutes = [], limit, freeRoutes, health = {}, missingRoles }) {
   const free = { inspect, readRecords, freeCheck, ...freeRoutes };
   async function route(req, res, url) {
     let p;
@@ -42,7 +42,14 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       if (!info.resolver || !info.genuine) throw new HttpError(409, 'This name has no resolver that supports permissions');
       if (p[3] === 'grant') {
         const keys = (url.searchParams.get('keys') ?? '').split(',');
-        try { return send(res, 200, grantTx({ resolver: info.resolver, keys, writer })); } catch (e) { throw new HttpError(400, e.message); }
+        let out;
+        try { out = grantTx({ resolver: info.resolver, keys, writer }); } catch (e) { throw new HttpError(400, e.message); }
+        // Already granted (an earlier job): nothing for the owner to send.
+        if (missingRoles) {
+          const missing = await missingRoles({ resolver: info.resolver, keys: out.keys ?? keys }).catch(() => null);
+          if (missing && !missing.length) return send(res, 200, { ...out, tx: null, alreadyGranted: true });
+        }
+        return send(res, 200, out);
       }
       return send(res, 200, { tx: revokeTx({ resolver: info.resolver, writer }).tx });
     }

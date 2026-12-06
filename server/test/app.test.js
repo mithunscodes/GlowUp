@@ -102,3 +102,26 @@ test('the API answers 429 when one client asks too often', async () => {
     assert.equal((await fetch(`${base}/`)).status, 200, 'the website is not limited');
   } finally { server.close(); }
 });
+
+test('grant route says so when Glow-Up already has the roles', async () => {
+  const store = makeStore();
+  const events = makeEvents(store);
+  let missing = [];
+  const app = createApp({
+    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    inspect: async () => info, readRecords: async () => ({}), freeCheck: async () => ({}), ledger: async () => ({}),
+    writer: settings.glowupAddress, missingRoles: async () => missing,
+    serveSite: async (_p, res) => res.end('site'),
+  });
+  const server = http.createServer(app).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let r = await (await fetch(`${base}/api/names/haikusmith.eth/grant?keys=description,class`)).json();
+    assert.equal(r.tx, null);
+    assert.equal(r.alreadyGranted, true);
+    missing = ['class'];
+    r = await (await fetch(`${base}/api/names/haikusmith.eth/grant?keys=description,class`)).json();
+    assert.ok(r.tx.data.startsWith('0x'));
+  } finally { server.close(); }
+});

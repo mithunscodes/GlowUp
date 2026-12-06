@@ -142,6 +142,7 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
   const health = { version, takingJobs: hasKey, hcs: !!hcs, testCalls: !!testCall, model: !modelClient };
   const app = createApp({
     health,
+    missingRoles: ensWriter ? (args) => ensWriter.missingRoles(args) : undefined,
     extraRoutes,
     freeRoutes: { inspect: freeInspect, readRecords: freeRecords, freeCheck: freeCheckCached },
     limit: makeRateLimiter({ perMinute: Number(env.GLOWUP_RATE_PER_MIN ?? 60), burst: 20 }),

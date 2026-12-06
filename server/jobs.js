@@ -197,11 +197,16 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     let reply;
     let writeTx = null;
     if (mode === 'delegated') {
-      if (!/^0x[0-9a-fA-F]{64}$/.test(String(grantTx ?? ''))) throw new HttpError(400, 'Missing the permission transaction');
+      // No grant transaction is fine when Glow-Up already holds the roles: the write checks them.
+      if (grantTx != null && !/^0x[0-9a-fA-F]{64}$/.test(String(grantTx))) throw new HttpError(400, 'That permission transaction hash is not valid');
       store.update(id, { status: 'writing' });
       try {
-        await ensWriter.confirmGrant({ txHash: grantTx, resolver: info.resolver, owner: info.owner });
-        log({ text: 'Permission confirmed on Sepolia', link: `${SEPOLIA.explorer}/tx/${grantTx}` });
+        if (grantTx) {
+          await ensWriter.confirmGrant({ txHash: grantTx, resolver: info.resolver, owner: info.owner });
+          log({ text: 'Permission confirmed on Sepolia', link: `${SEPOLIA.explorer}/tx/${grantTx}` });
+        } else {
+          log({ text: 'Glow-Up already has permission for these records' });
+        }
         const w = await ensWriter.writeDelegated({ name: job.name, resolver: info.resolver, fields });
         writeTx = w.txHash;
         if (w.gasUsed && w.effectiveGasPrice) {
