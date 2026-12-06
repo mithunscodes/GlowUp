@@ -27,8 +27,11 @@ test('site server serves files, falls back to index.html and blocks escapes', as
   mkdirSync(path.join(dir, 'assets'));
   writeFileSync(path.join(dir, 'index.html'), '<p>home</p>');
   writeFileSync(path.join(dir, 'assets', 'a.js'), 'x()');
+  writeFileSync(path.join(dir, 'llms.txt'), '# Glow-Up');
   const serve = makeSiteServer(dir);
-  let res = fakeRes(); await serve('/assets/a.js', res);
+  let res = fakeRes(); await serve('/llms.txt', res);
+  assert.equal(res.headers['content-type'], 'text/plain; charset=utf-8');
+  res = fakeRes(); await serve('/assets/a.js', res);
   assert.equal(String(res.body), 'x()');
   assert.match(res.headers['content-type'], /javascript/);
   assert.match(res.headers['cache-control'], /immutable/);
