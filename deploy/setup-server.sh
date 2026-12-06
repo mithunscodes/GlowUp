@@ -10,6 +10,11 @@ if [[ "$TARGET" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then HOST="$(echo "$TARG
 APP_DIR="$HOME/GlowUp"
 
 export DEBIAN_FRONTEND=noninteractive
+# The smallest plans have 1 GB of memory and no swap: npm ci and the build can run out.
+if [ "$(swapon --noheadings | wc -l)" -eq 0 ]; then
+  sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
 sudo apt-get update -y
 sudo apt-get install -y ca-certificates curl gnupg git debian-keyring debian-archive-keyring apt-transport-https
 
