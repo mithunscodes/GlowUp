@@ -134,7 +134,7 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
   const app = createApp({
     settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
     inspect: async () => info, freeCheck: async () => ({}), ledger: async () => ({}),
-    readRecords: async (name) => (name === 'haikusmith.eth' ? { 'agent-context': context, class: 'Agent', glowup: 'hcs:0.0.11750936/8' } : { description: 'haiku bot' }),
+    readRecords: async (name) => (name === 'haikusmith.eth' ? { 'agent-context': context, class: 'Agent', glowup: 'hcs:0.0.11750936/8', 'agent-endpoint[a2a]': 'https://haiku.example.com/a2a', 'agent-endpoint[web]': 'javascript:alert(1)' } : { description: 'haiku bot' }),
     serveSite: async (_p, res) => res.end('site'),
   });
   const server = http.createServer(app).listen(0);
@@ -145,6 +145,7 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
     assert.equal(r.profile.description, 'Writes haiku.');
     assert.equal(r.profile.verified, 1);
     assert.equal(r.receipt, 'https://hashscan.io/testnet/topic/0.0.11750936/message/8');
+    assert.deepEqual(r.endpoints, { a2a: 'https://haiku.example.com/a2a' }, 'only https endpoints are passed on');
     assert.equal((await fetch(`${base}/api/profiles/bareagent.eth`)).status, 404);
     assert.equal((await fetch(`${base}/api/profiles/nope`)).status, 400);
   } finally { server.close(); }

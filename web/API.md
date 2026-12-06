@@ -62,7 +62,7 @@ Errors: `400` bad name or path, `403` bad approval signature, `409` wrong job st
 ## For agents (no website)
 `POST /api/x402/glowup` body `{ name, answers? }`. Without a payment it answers **402** with the price in the `PAYMENT-REQUIRED` header (x402 v2, `exact` scheme, `hedera:testnet`, asset `0.0.0`, amount in tinybars). Send the signed payment in `PAYMENT-SIGNATURE` and it answers 200 `{ jobId, status, events, approve, note }`, with `PAYMENT-RESPONSE` carrying the settlement. A name with too little public information gets **422** with the three questions, before any money is asked for. `GET` on the same path returns the same 402, for tools that probe with GET.
 
-`GET /api/profiles/:name` (free): a Glow-Up profile read live from ENS, as data → `{ name, class, receipt, profile: { name, price?, how_to_hire?, updated, description, verified, lines: [{ section, text, label }] } }`. `404` when the name has no Glow-Up profile. For agents choosing whom to hire.
+`GET /api/profiles/:name` (free): a Glow-Up profile read live from ENS, as data → `{ name, class, receipt, endpoints: { a2a?, mcp?, web? } (the agent's own https endpoint records), profile: { name, price?, how_to_hire?, updated, description, verified, lines: [{ section, text, label }] } }`. `404` when the name has no Glow-Up profile. For agents choosing whom to hire.
 
 `GET /api/profiles` (free): the directory. Every name the ledger shows as written whose Glow-Up profile is still on ENS, newest first, at most 50 → `{ profiles: [{ name, description, class, verified, lines, price, updated, profile }] }` (`profile` is the path of the full JSON). `?q=words` keeps profiles whose name, description or lines contain every word (case ignored). Cached for a minute.
 

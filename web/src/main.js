@@ -401,13 +401,15 @@ async function profilePage(name) {
   app.innerHTML = `<section class="profile"><h1>${esc(name)}</h1><div id="profile" class="card">Loading…</div></section>`;
   const box = document.getElementById('profile');
   try {
-    const { profile: p, receipt } = await api.profile(name);
+    const { profile: p, receipt, endpoints = {} } = await api.profile(name);
+    const reach = Object.entries(endpoints).filter(([, href]) => /^https:\/\//.test(href));
     const sections = Object.entries(SECTION_NAMES)
       .map(([key, title]) => [title, p.lines.filter((l) => l.section === key)])
       .filter(([, ls]) => ls.length);
     box.innerHTML = `
       ${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
       ${sections.map(([title, ls]) => `<h4>${esc(title)}</h4><ul class="plain">${ls.map((l) => `<li><span class="chip ${l.label === 'Verified' ? 'good' : ''}">${esc(l.label)}</span> ${esc(l.text)}</li>`).join('')}</ul>`).join('')}
+      ${reach.length ? `<h4>Where to reach it</h4><ul class="plain">${reach.map(([kind, href]) => `<li><span class="chip">${esc(kind.toUpperCase())}</span> <a target="_blank" rel="noopener" href="${esc(href)}">${esc(href)}</a></li>`).join('')}</ul><p class="fine">From the agent's own ENS records.</p>` : ''}
       <p class="fine">Profile by Glow-Up, updated ${esc(p.updated ?? '')}. Every line was checked word for word against the source on its label${p.verified ? `, and ${p.verified} line${p.verified === 1 ? ' was' : 's were'} proven by a paid test call` : ''}.</p>
       <ul class="links">
         ${receipt ? `<li><a target="_blank" rel="noopener" href="${esc(receipt)}">Job receipt on Hedera (HCS)</a></li>` : ''}

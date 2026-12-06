@@ -120,7 +120,7 @@ http.createServer(async (req, res) => {
       const name = decodeURIComponent(p[2]);
       if (name.startsWith('bare') || name.startsWith('thin')) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
       return send(res, 200, {
-        name, class: 'agent', receipt: 'https://hashscan.io/testnet/topic/0.0.7777/message/12',
+        name, class: 'agent', endpoints: { a2a: 'https://haiku.example.com/a2a' }, receipt: 'https://hashscan.io/testnet/topic/0.0.7777/message/12',
         profile: {
           profile_by: 'glowup.eth', updated: '2026-12-06', verified: 1,
           description: 'Writes a haiku about any topic you send it.',

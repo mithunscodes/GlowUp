@@ -74,8 +74,14 @@ export function createApp({ settings, jobs, events, inspect, freeCheck, readReco
       const profile = parseAgentContext(records?.['agent-context']);
       if (!profile) return send(res, 404, { error: `${name} has no Glow-Up profile yet`, check: `/api/names/${name}` });
       const job = String(records.glowup ?? profile.glowup_job ?? '').match(/^hcs:(0\.0\.\d+)\/(\d+)$/);
+      // The agent's own endpoint records, as it set them (not checked by Glow-Up beyond the test call).
+      const endpoints = {};
+      for (const [key, value] of Object.entries(records)) {
+        const m = key.match(/^agent-endpoint\[([a-z0-9]+)\]$/);
+        if (m && /^https:\/\//.test(String(value))) endpoints[m[1]] = String(value);
+      }
       return send(res, 200, {
-        name, profile, class: records.class ?? null,
+        name, profile, class: records.class ?? null, endpoints,
         receipt: job ? `${HEDERA.hashscan}/topic/${job[1]}/message/${job[2]}` : (jobs.latestReceipt?.(name) ?? null),
       });
     }
