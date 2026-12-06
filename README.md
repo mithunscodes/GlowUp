@@ -69,6 +69,7 @@ Revenue counts only payers outside the team (`GLOWUP_TEAM_PAYERS`), so team test
 | The job's receipt | [HCS message 3](https://hashscan.io/testnet/topic/0.0.11750936/message/3) |
 | An agent (fxquoter.eth's account) hiring Glow-Up over x402, settled by Glow-Up as facilitator | [HashScan](https://hashscan.io/testnet/transaction/0.0.11750918-1796526795-262218335) |
 | The same agent buying again, with its receipt posted as soon as the draft is ready (before any approval) | [HashScan payment](https://hashscan.io/testnet/transaction/0.0.11750918-1796527232-188886602) · [HCS message 4](https://hashscan.io/testnet/topic/0.0.11750936/message/4) |
+| A full run with the profile's fingerprint in its receipt (`contextHash`), so anyone can tell the live profile is still the one Glow-Up wrote | [payment](https://hashscan.io/testnet/transaction/1796543278.670156468) · [paid test call](https://hashscan.io/testnet/transaction/0.0.11755669-1796543280-640375612) · [write](https://sepolia.etherscan.io/tx/0x37c62e2892352d93fb34a98696b9ebdf339abb0eb2b80b0e7ca8e4f40c5b47a9) · [HCS message 12](https://hashscan.io/testnet/topic/0.0.11750936/message/12) |
 | Demo agents' Hedera accounts | [haikusmith 0.0.11755669](https://hashscan.io/testnet/account/0.0.11755669) · [fxquoter 0.0.11755670](https://hashscan.io/testnet/account/0.0.11755670) |
 
 ## Run it

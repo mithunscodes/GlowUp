@@ -2,7 +2,8 @@
 // website does: open a job, pay HBAR through Hedera's JSON-RPC relay (like
 // MetaMask), wait for the draft, grant Glow-Up the setter roles on Sepolia, sign
 // the approval, and let Glow-Up write. Uses the demo owner key AGENT1 (haikusmith.eth).
-//   GLOWUP_ENV=../ETH/glowup-setup/.env node scripts/e2e-local.mjs [--server http://localhost:8797] [--name haikusmith.eth]
+// Anyone may pay for a name: --payer AGENT2 pays from another demo key, the owner still signs.
+//   GLOWUP_ENV=../ETH/glowup-setup/.env node scripts/e2e-local.mjs [--server http://localhost:8797] [--name haikusmith.eth] [--payer AGENT2]
 import { createPublicClient, createWalletClient, http, parseEther, defineChain } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
@@ -15,6 +16,9 @@ const server = opt('--server', 'http://localhost:8797');
 const name = opt('--name', 'haikusmith.eth');
 const env = loadEnv();
 const owner = privateKeyToAccount(required(env, 'AGENT1_PRIVATE_KEY'));
+const payerName = opt('--payer', 'AGENT1');
+if (!/^AGENT\d$/.test(payerName)) throw new Error('--payer takes a demo key name like AGENT2');
+const payer = privateKeyToAccount(required(env, `${payerName}_PRIVATE_KEY`));
 const hedera = defineChain({ id: 296, name: 'Hedera Testnet', nativeCurrency: { name: 'HBAR', symbol: 'HBAR', decimals: 18 }, rpcUrls: { default: { http: ['https://testnet.hashio.io/api'] } } });
 const sepoliaRpc = env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com';
 
@@ -35,7 +39,7 @@ const job = await api('/api/jobs', { name });
 console.log(`  job ${job.id}: pay ${job.priceHbar} HBAR to ${job.payTo}`);
 
 step('Pay in HBAR through the Hedera JSON-RPC relay');
-const hWallet = createWalletClient({ account: owner, chain: hedera, transport: http() });
+const hWallet = createWalletClient({ account: payer, chain: hedera, transport: http() });
 const payHash = await hWallet.sendTransaction({ to: job.payTo, value: parseEther(String(job.priceHbar)) });
 console.log(`  tx ${payHash}`);
 console.log(' ', await api(`/api/jobs/${job.id}/pay`, { txHash: payHash }));
