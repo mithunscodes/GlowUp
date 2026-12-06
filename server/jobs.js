@@ -363,6 +363,10 @@ function paidAtMs(result) {
 // Chain libraries (viem) put a one-line summary in shortMessage and pages of
 // detail in message: show people the summary.
 export function briefError(e) {
+  // Timeouts read as what they are, not as a library's wording.
+  if (e?.name === 'TimeoutError' || e?.name === 'APIConnectionTimeoutError' || /^Request timed out\.?$/.test(String(e?.message ?? ''))) {
+    return 'it took too long to answer';
+  }
   const text = String(e?.shortMessage || e?.message || e || 'unknown error');
   const first = text.split('\n').find((l) => l.trim()) ?? text;
   return first.length > 300 ? `${first.slice(0, 297)}…` : first.trim();

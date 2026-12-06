@@ -431,5 +431,9 @@ test('chain errors are shown as one short line', () => {
   assert.equal(briefError(viemLike), 'The contract function "setText" reverted.');
   assert.equal(briefError(new Error('\n  first line\nsecond')), 'first line');
   assert.equal(briefError(new Error('x'.repeat(400))).length, 298);
+  const timeout = Object.assign(new Error('Request timed out.'), { name: 'APIConnectionTimeoutError' });
+  assert.equal(briefError(timeout), 'it took too long to answer');
+  assert.match(briefError(new DOMException('The operation timed out.', 'TimeoutError')), /took too long/);
+  assert.equal(briefError(new Error('Request failed')), 'Request failed');
   assert.equal(briefError(undefined), 'unknown error');
 });
