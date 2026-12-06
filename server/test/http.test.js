@@ -59,6 +59,7 @@ test('replies carry security headers, and pages carry a CSP', async () => {
   assert.equal(res.headers['x-frame-options'], 'DENY');
   assert.match(res.headers['content-security-policy'], /frame-ancestors 'none'/);
   assert.match(res.headers['content-security-policy'], /connect-src 'self'/);
+  assert.match(res.headers['content-security-policy'], /img-src 'self' data: https:/); // avatars on https
   res = fakeRes(); await serve('/assets/a.js', res);
   assert.equal(res.headers['content-security-policy'], undefined);
   res = fakeRes(); send(res, 200, { ok: true });
