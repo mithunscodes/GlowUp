@@ -149,3 +149,43 @@ test('profiles route returns a Glow-Up profile as data, or 404', async () => {
     assert.equal((await fetch(`${base}/api/profiles/nope`)).status, 400);
   } finally { server.close(); }
 });
+
+test('profiles directory lists written names that still have a Glow-Up profile', async () => {
+  const { buildAgentContext } = await import('../../interview/profile.js');
+  const context = buildAgentContext({ name: 'haikusmith.eth', verified: { description: { text: 'Writes haiku.' }, lines: [{ section: 'does', text: 'Answered a paid test call.', label: 'Verified' }, { section: 'price', text: 'One haiku costs 0.05 HBAR.', label: 'From the agent' }] }, updated: '2026-12-06', jobRef: 'hcs:0.0.11750936/8' });
+  const store = makeStore();
+  const events = makeEvents(store);
+  let ledgerCalls = 0;
+  const app = createApp({
+    settings, events, jobs: makeJobs({ store, events, settings, deps: {} }),
+    inspect: async () => info, freeCheck: async () => ({}),
+    ledger: async () => {
+      ledgerCalls++;
+      return { jobs: [
+        { name: 'haikusmith.eth', stage: 'written', at: 2 },
+        { name: 'haikusmith.eth', stage: 'written', at: 1 },
+        { name: 'bareagent.eth', stage: 'drafted', at: 3 },
+        { name: 'gone.eth', stage: 'written', at: 4 },
+        { name: 'Bad Name', stage: 'written', at: 5 },
+      ] };
+    },
+    readRecords: async (name) => {
+      if (name === 'haikusmith.eth') return { 'agent-context': context, class: 'Agent' };
+      if (name === 'gone.eth') throw new Error('rpc down');
+      return {};
+    },
+    serveSite: async (_p, res) => res.end('site'),
+  });
+  const server = http.createServer(app).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const r = await (await fetch(`${base}/api/profiles`)).json();
+    assert.deepEqual(r.profiles.map((x) => x.name), ['haikusmith.eth']);
+    assert.equal(r.profiles[0].verified, 1);
+    assert.equal(r.profiles[0].price, 'One haiku costs 0.05 HBAR.');
+    assert.equal(r.profiles[0].profile, '/api/profiles/haikusmith.eth');
+    await fetch(`${base}/api/profiles`);
+    assert.equal(ledgerCalls, 1, 'the directory is cached for a minute');
+  } finally { server.close(); }
+});
