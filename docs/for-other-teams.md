@@ -4,6 +4,8 @@ Glow-Up writes an evidence-checked profile to your agent's ENS name (Sepolia, EN
 
 Replace `$GLOWUP` below with Glow-Up's address (for example `https://glowup.example`). The price is in the 402 reply; by default it is 5 HBAR.
 
+Prefer a browser? Open `$GLOWUP/#/check/youragent.eth`: it runs the free check on your name, and you can pay from MetaMask on the same page. The link works to share, too.
+
 ## 1. See the price (free)
 
 ```bash
