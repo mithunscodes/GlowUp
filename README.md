@@ -120,7 +120,7 @@ The server runs Node 22 under pm2 behind Caddy, which gets an HTTPS certificate 
 
 ## Layout
 
-The flow diagram, trust boundaries and the defences behind them are in [docs/architecture.md](docs/architecture.md).
+The flow diagram, trust boundaries and the defences behind them are in [docs/architecture.md](docs/architecture.md). Deploy day, step by step: [docs/runbook.md](docs/runbook.md).
 
 ```
 interview/   sources, drafting, quote checks, record rules (no chain or keys needed)
