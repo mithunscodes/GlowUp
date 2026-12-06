@@ -20,7 +20,7 @@ A line is kept only if a quote from its source appears **word for word** in that
 ## How it works
 
 1. **Free check**: `GET /api/names/{name}` reads the owner and resolver from ENSv2. It checks that the resolver is a genuine `PermissionedResolver` (via `VerifiableFactory.verifyContract`) and lists what Glow-Up can find.
-2. **Pay**: the customer pays 5 HBAR from MetaMask on Hedera testnet. The server checks the transaction on the mirror node (sent to Glow-Up, enough value, hash not used before), so it never trusts what the browser says.
+2. **Pay**: the customer pays 5 HBAR from MetaMask on Hedera testnet, plus a few tinybars that are different for every open job. The server checks the transaction on the mirror node: sent to Glow-Up, exactly this job's amount, and a hash not used before. It never trusts what the browser says, and nobody can claim someone else's public payment for their own job.
 3. **Interview**: Glow-Up reads the records, the agent card and the 402 price, then **pays the agent's x402 price itself** (HBAR only, capped at 0.5 HBAR) for one test call.
 4. **Draft and check**: Claude drafts the profile with a quote for every line, and code drops any line whose quote doesn't match its source. The live log streams to the page over server-sent events.
 5. **Approve**: the owner edits the draft, then either

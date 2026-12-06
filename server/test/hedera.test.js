@@ -56,3 +56,11 @@ test('HashScan links accept Hedera transaction ids, hashes and timestamps', asyn
   assert.equal(hashscanTx('1796525251.324056104'), 'https://hashscan.io/testnet/transaction/1796525251.324056104');
   assert.equal(hashscanTx('0xabc'), 'https://hashscan.io/testnet/transaction/0xabc');
 });
+
+test('with an exact amount, only the payment for this job counts', async () => {
+  const mine = { ...ok, amount: 500012345 };
+  assert.equal((await checkPayment(args(mine, { exactHbar: '5.00012345' }))).ok, true);
+  // Someone else's public 5-HBAR payment (or another job's) can't be claimed for this job.
+  assert.match((await checkPayment(args(ok, { exactHbar: '5.00012345' }))).error, /asks exactly 5.00012345 HBAR/);
+  assert.match((await checkPayment(args({ ...ok, amount: 500099999 }, { exactHbar: '5.00012345' }))).error, /asks exactly/);
+});

@@ -8,7 +8,8 @@ import { formatEther } from 'viem';
 import { HEDERA, JOB_TTL_MS, SEPOLIA, ENS } from './config.js';
 import { directWriteTx } from './ens-tx.js';
 import { jobReceipt } from './hcs.js';
-import { hashscanTx, tinybarToHbar } from './hedera.js';
+import { hashscanTx, tinybarToHbar, hbarToTinybar } from './hedera.js';
+import { randomInt } from 'node:crypto';
 
 
 export function publicJob(job) {
@@ -54,11 +55,16 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       unpaid = store.all().filter((j) => j.status === 'awaiting_payment');
       if (unpaid.length >= maxUnpaid) throw new HttpError(503, 'Too many unpaid jobs are open right now: try again in a few minutes');
     }
+    // A few thousandths of an HBAR at most, different for every open job: the amount says which job a payment is for.
+    const taken = new Set(unpaid.map((j) => j.priceHbar));
+    let priceHbar;
+    do priceHbar = tinybarToHbar(hbarToTinybar(settings.priceHbar) + BigInt(randomInt(1, 100_000)));
+    while (taken.has(priceHbar));
     const job = store.create({
       name: clean,
       status: 'awaiting_payment',
       answers: answers && typeof answers === 'object' ? pickAnswers(answers) : undefined,
-      priceHbar: settings.priceHbar,
+      priceHbar,
       expiresAt: now() + JOB_TTL_MS,
     });
     return {
@@ -75,7 +81,7 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     if (!store.claimPayment(hash)) throw new HttpError(409, 'That payment was already used for another job');
     let result;
     try {
-      result = await checkPayment({ txHash: hash, payTo: settings.glowupAddress, payToAccountId: settings.hederaAccountId, minHbar: job.priceHbar });
+      result = await checkPayment({ txHash: hash, payTo: settings.glowupAddress, payToAccountId: settings.hederaAccountId, minHbar: job.priceHbar, exactHbar: job.priceHbar });
     } catch (e) {
       store.releasePayment(hash);
       throw new HttpError(502, `Couldn't check the payment on Hedera: ${e.message}`);

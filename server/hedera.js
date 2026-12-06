@@ -48,7 +48,7 @@ export function makeMirror({ fetchImpl = fetch, base = HEDERA.mirror } = {}) {
  * Check one payment. The mirror node can lag a few seconds behind consensus,
  * so callers retry while the result is { pending: true }.
  */
-export async function checkPayment({ mirror, txHash, payTo, payToAccountId, minHbar, isUsed = () => false }) {
+export async function checkPayment({ mirror, txHash, payTo, payToAccountId, minHbar, exactHbar, isUsed = () => false }) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(String(txHash))) return { ok: false, error: 'That is not a transaction hash' };
   if (await isUsed(txHash.toLowerCase())) return { ok: false, error: 'That payment was already used for another job' };
   const result = await mirror(`/api/v1/contracts/results/${txHash}`);
@@ -58,7 +58,10 @@ export async function checkPayment({ mirror, txHash, payTo, payToAccountId, minH
   const accepted = [payTo && getAddress(payTo).toLowerCase(), payToAccountId && longZero(payToAccountId)].filter(Boolean);
   if (!accepted.includes(to)) return { ok: false, error: 'That payment did not go to Glow-Up' };
   const paid = BigInt(result.amount ?? 0);
-  const need = hbarToTinybar(minHbar);
+  // exactHbar ties a payment to one job: each web job asks a slightly different amount,
+  // so nobody can claim another customer's public payment for their own job.
+  if (exactHbar != null && paid !== hbarToTinybar(exactHbar)) return { ok: false, error: `That payment was ${tinybarToHbar(paid)} HBAR; this job asks exactly ${exactHbar} HBAR` };
+  const need = hbarToTinybar(exactHbar ?? minHbar);
   if (paid < need) return { ok: false, error: `That payment was ${tinybarToHbar(paid)} HBAR; the price is ${minHbar} HBAR` };
   const payer = accountFromLongZero(result.from) ?? result.from;
   return {

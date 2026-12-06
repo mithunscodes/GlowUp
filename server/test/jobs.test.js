@@ -19,7 +19,10 @@ test('opening a job quotes the price and where to pay', () => {
   const { jobs } = setup();
   const out = jobs.openJob({ name: ' HaikuSmith.eth ', answers: { what: 'haiku', extra: 'dropped' } });
   assert.equal(out.name, 'haikusmith.eth');
-  assert.equal(out.priceHbar, '5');
+  // 5 HBAR plus a tag of 1 to 99,999 tinybars that tells this job's payment apart
+  const tag = Number(out.priceHbar) - 5;
+  assert.ok(tag > 0 && tag < 0.001, out.priceHbar);
+  assert.notEqual(jobs.openJob({ name: 'b.eth' }).priceHbar, out.priceHbar);
   assert.equal(out.payTo, settings.glowupAddress);
   assert.equal(out.accountId, '0.0.11750918');
   assert.throws(() => jobs.openJob({ name: 'not a name' }), /ending in \.eth/);
