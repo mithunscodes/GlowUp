@@ -43,6 +43,8 @@ Then follow [demo-script.md](demo-script.md).
 
 | What you see | What to do |
 |---|---|
+| The script waits for SSH forever | The server may be on an IPv6-only plan (no public IPv4). The script now skips those; delete the old server (`aws lightsail delete-instance --instance-name glowup --region ap-southeast-2`) and run it again |
+| `Your session has expired` from the AWS CLI | `aws login` sessions are short: sign in again, then rerun the script; it carries on where it stopped |
 | `check-deploy` fails on health | `ssh -i ~/.ssh/glowup-lightsail-ap-southeast-2.pem ubuntu@<ip> pm2 logs glowup --lines 50` |
 | The live log stops streaming | Caddy must not buffer `/api/jobs/*/events`: compare `/etc/caddy/Caddyfile` with `deploy/Caddyfile` |
 | `receiptsPending` stays above 0 | Hedera refused the receipts; the server retries every 5 minutes. Check the Glow-Up account's HBAR balance on HashScan |
