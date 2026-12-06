@@ -130,14 +130,17 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
       log({ text: recordCount ? `Read ${recordCount} record${recordCount === 1 ? '' : 's'} on ${job.name}` : `${job.name} has no records yet` });
       if (found.sources.some((s) => s.title === 'Agent card')) log({ text: 'Found its agent card' });
 
-      let paidTest;
+      // After a restart, never pay the agent twice for the same job.
+      let paidTest = job.testCall?.ok ? job.testCall : undefined;
       const offer = found.payment?.offers?.[0];
-      if (offer && testCall) {
+      if (paidTest) {
+        log({ text: 'Using the test call Glow-Up already paid for' });
+      } else if (offer && testCall) {
         log({ text: `Its endpoint asks ${priceText(offer)} per call over x402` });
         const t = await testCall({ endpoint: found.payment.endpoint, offer });
         if (t.ok) {
           paidTest = t;
-          store.update(id, (j) => { j.costs = { ...j.costs, testCallHbar: t.amountHbar }; j.testCall = { endpoint: t.endpoint, txId: t.txId }; });
+          store.update(id, (j) => { j.costs = { ...j.costs, testCallHbar: t.amountHbar }; j.testCall = { ok: true, endpoint: t.endpoint, txId: t.txId, amount: t.amount, reply: String(t.reply ?? '').slice(0, 1500) }; });
           log({ text: `Glow-Up paid ${t.amount} for a test call: it answered`, kind: 'paid', link: t.txId ? hashscanTx(t.txId) : undefined });
         } else {
           log({ text: `Test call not made: ${t.reason}`, kind: 'warn' });
@@ -233,7 +236,24 @@ export function makeJobs({ store, events, settings, deps, now = () => Date.now()
     return removed;
   }
 
-  return { sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
+  // On boot: carry on with interviews a restart cut short. A write cut short goes back
+  // to the draft, since Glow-Up can't know whether its transaction went out.
+  function recover() {
+    let n = 0;
+    for (const job of store.all()) {
+      if (job.status === 'paid' || job.status === 'interviewing') {
+        events.log(job.id, { text: 'The server restarted: carrying on with the interview', kind: 'warn' });
+        if (start(job.id)) n += 1;
+      } else if (job.status === 'writing') {
+        store.update(job.id, { status: 'draft' });
+        events.log(job.id, { text: 'The server restarted during the write: check the ENS app, and approve again if the profile is not there', kind: 'warn' });
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  return { recover, sweep, mustGet, openJob, openPaidJob, pay, answers, interview, start, approve, get: (id) => publicJob(mustGet(id)) };
 }
 
 export function priceText(offer) {

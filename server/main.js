@@ -72,6 +72,8 @@ export async function buildServer(env, { root = ROOT, ...overrides } = {}) {
     },
   });
 
+  const recovered = jobs.recover();
+  if (recovered) console.warn(`Picked up ${recovered} job(s) a restart cut short`);
   const sweeper = setInterval(() => {
     const n = jobs.sweep();
     if (n) console.log(`Swept ${n} expired unpaid job(s)`);

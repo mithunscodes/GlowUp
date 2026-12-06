@@ -257,3 +257,26 @@ test('a finished interview posts a drafted receipt, so the payment is on the led
   assert.equal(posted[0].revenueHbar, '5');
   assert.equal(store.get(job.id).hcsDrafted.sequence, 9);
 });
+
+test('after a restart, cut-short interviews carry on without paying the agent twice', async () => {
+  const { store, jobs, calls } = interviewSetup();
+  const paid = { ok: true, endpoint: 'https://haiku.example.com/a2a', txId: '0.0.1@2.3', amount: '0.05 HBAR', reply: 'ok' };
+  const a = store.create({ name: 'haikusmith.eth', status: 'interviewing', log: [], testCall: paid });
+  const b = store.create({ name: 'fxquoter.eth', status: 'writing', log: [] });
+  const c = store.create({ name: 'done.eth', status: 'done', log: [] });
+  assert.equal(jobs.recover(), 2);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(calls.test, undefined);
+  assert.equal(calls.interview.paidTest, paid);
+  assert.equal(store.get(a.id).status, 'draft');
+  assert.equal(store.get(b.id).status, 'draft');
+  assert.match(store.get(b.id).log.at(-1).text, /approve again/);
+  assert.equal(store.get(c.id).status, 'done');
+});
+
+test('a paid test call is kept on the job, with its reply', async () => {
+  const { store, jobs } = interviewSetup();
+  const job = store.create({ name: 'haikusmith.eth', status: 'paid', log: [] });
+  await jobs.interview(job.id);
+  assert.deepEqual(store.get(job.id).testCall, { ok: true, endpoint: 'https://haiku.example.com/a2a', txId: '0.0.1@2.3', amount: '0.05 HBAR', reply: 'ok' });
+});
