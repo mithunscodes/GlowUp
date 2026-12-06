@@ -92,6 +92,8 @@ A full walk-through with code is in [docs/for-other-teams.md](docs/for-other-tea
 
 ## Run it
 
+Needs Node 22 (what CI and the server use).
+
 ```bash
 npm install
 npm test            # unit and flow tests, no network needed
