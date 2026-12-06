@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test interview/test/*.test.js",
+    "test": "node --test interview/test/*.test.js server/test/*.test.js",
     "dev": "vite --config web/vite.config.js",
     "build": "vite build --config web/vite.config.js",
     "mock": "node web/mock/server.js",
