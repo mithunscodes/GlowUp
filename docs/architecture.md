@@ -34,6 +34,8 @@ sequenceDiagram
 | Payment out (test call) | `server/testcall.js` | `@x402/fetch` with a cap policy and spend controls |
 | ENS reads and writes | `server/ens.js`, `server/ens-tx.js`, `server/ens-write.js` | ENSv2 `PermissionedResolver` roles |
 | Public books | `server/hcs.js`, `server/ledger.js` | HCS topic; the ledger is recomputed from it |
+| Profiles as data, the directory | `server/profiles.js` | Served only for names the ledger shows Glow-Up wrote; fingerprint compared |
+| Independent check | `scripts/verify-profile.mjs` | Reads ENS, HCS and Sepolia directly, no Glow-Up server |
 
 ## Trust boundaries
 
