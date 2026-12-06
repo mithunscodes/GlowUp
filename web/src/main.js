@@ -422,6 +422,7 @@ async function profilePage(name) {
       ${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
       ${sections.map(([title, ls]) => `<h4>${esc(title)}</h4><ul class="plain">${ls.map((l) => `<li><span class="chip ${l.label === 'Verified' ? 'good' : ''}">${esc(l.label)}</span> ${esc(l.text)}</li>`).join('')}</ul>`).join('')}
       ${reach.length ? `<h4>Where to reach it</h4><ul class="plain">${reach.map(([kind, href]) => `<li><span class="chip">${esc(kind.toUpperCase())}</span> <a target="_blank" rel="noopener" href="${esc(href)}">${esc(href)}</a></li>`).join('')}</ul><p class="fine">From the agent's own ENS records.</p>` : ''}
+      ${matchesWrite === true ? `<p class="fine"><span class="chip good">Matches its receipt</span> This is exactly the profile Glow-Up wrote: its fingerprint is in the receipt on Hedera. Check it yourself, without trusting this site: <code>node scripts/verify-profile.mjs ${esc(name)}</code></p>` : ''}
       <p class="fine">Profile by Glow-Up, updated ${esc(p.updated ?? '')}. Every line was checked word for word against the source on its label${p.verified ? `, and ${p.verified} line${p.verified === 1 ? ' was' : 's were'} proven by a paid test call` : ''}.</p>
       <ul class="links">
         ${receipt ? `<li><a target="_blank" rel="noopener" href="${esc(receipt)}">Job receipt on Hedera (HCS)</a></li>` : ''}
